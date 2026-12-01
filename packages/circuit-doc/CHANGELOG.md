@@ -4,6 +4,28 @@ All notable changes to `@takazudo/zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.5.0] - 2026-12-01
+
+This release updates the host architecture in [#183](https://github.com/Takazudo/zudo-circuit-doc/pull/183).
+Follow the host migration guide
+when upgrading an existing project.
+
+## Breaking changes
+
+- Require zudo-doc `^15.0.1` and ZFB `^8.1.2`. Upgrade the matching history
+  server, ZFB runtime and Markdown WASM package together.
+- Migrate the host route to the asynchronous ZFB content view and the old
+  Claude resource settings to `docSources`. Generated Claude skill links
+  now start with `/docs/claude/skills/`.
+
+## Fixes
+
+- Verify that the supported search emitter keeps adjacent public table cells
+  distinct at the default and explicit 3,000-character search body limits
+  ([#164](https://github.com/Takazudo/zudo-circuit-doc/issues/164)).
+- Scan island props in the HTML forms emitted by the new host. Preserve
+  the publication checks and strict link coverage.
+
 ## [0.4.0] - 2026-11-12
 
 Version 0.4.0 moves the runtime onto the published zudo-doc 10.0.3 / ZFB 6.0.1 family, following
