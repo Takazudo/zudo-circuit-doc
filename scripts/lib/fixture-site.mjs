@@ -58,7 +58,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { checkFixture } from "../sync-led-fixture.mjs";
-import { fixtureGoldenPath, walkFiles } from "./fixture-goldens.mjs";
+import { fixtureGoldenPath, seedFixturePages } from "./fixture-goldens.mjs";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 export const RUNTIME_PACKAGE_DIR = path.join(REPO_ROOT, "packages/circuit-doc");
@@ -151,7 +151,12 @@ function copyLedData(def, outDir) {
   // check-links fails. `evidence.bundlesRoot` stays "upstream/.claude/skills"
   // (unchanged) — this is a second, disposable copy for zfb's doc mirror
   // only, never the validator/generator's evidence source of truth.
-  copyTree(path.join(outDir, "upstream/.claude"), path.join(outDir, ".claude"));
+  // The new skill renderer walks nested Markdown. Keep the previously
+  // unpublished audit reports out of this mirror and in the frozen corpus.
+  const sourceRoot = path.join(outDir, "upstream/.claude");
+  copyTree(sourceRoot, path.join(outDir, ".claude"), {
+    filter: (source) => path.relative(sourceRoot, source) !== path.join("skills", "component-spec-audit", "review-artifacts"),
+  });
   const circuitSrc = path.join(def.fixtureDir, "circuit");
   const circuitDest = path.join(outDir, "circuit");
   mkdirSync(circuitDest, { recursive: true });
@@ -315,14 +320,7 @@ export default defineConfig(site);
 
 export function seedGoldensAndPreviews(def, outDir, resolvedDocs) {
   const generatedDest = path.join(outDir, resolvedDocs.generatedContent);
-  const frozenPages = path.join(def.fixtureDir, "upstream", def.goldenGeneratedContent);
-  mkdirSync(generatedDest, { recursive: true });
-  for (const relativePage of walkFiles(frozenPages)) {
-    const source = fixtureGoldenPath(def.fixtureDir, path.join(def.goldenGeneratedContent, relativePage));
-    const destination = path.join(generatedDest, relativePage);
-    mkdirSync(path.dirname(destination), { recursive: true });
-    cpSync(source, destination);
-  }
+  seedFixturePages(def.fixtureDir, def.goldenGeneratedContent, generatedDest);
 
   const preflightSrc = fixtureGoldenPath(def.fixtureDir, def.goldenPreflight);
   const preflightDest = path.join(outDir, resolvedDocs.preflight);

@@ -140,6 +140,12 @@ as well, so the host does not publish those bundle routes independently of gener
 pages. Remove any navigation link to those routes too; a stale `/docs/claude` link makes the doc
 host's strict link check fail after removing the Claude source.
 
+The `claude-code` preset also publishes Markdown nested under a skill directory.
+When enabling a document source, keep internal audit notes and other
+unpublished Markdown outside its configured source tree. A separate public
+source root can expose the reviewed skill pages without publishing the working
+evidence tree.
+
 When owner skills are denied, generated component pages omit the **Owner skill** row and any
 `/docs/claude/skills/` link. Where an owner would otherwise be identified, the page says: “No owning
 bundle is identified in the published model.” The `zudo-circuit-doc scan` command treats denied

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 export function walkFiles(root) {
@@ -18,4 +18,15 @@ export function walkFiles(root) {
 export function fixtureGoldenPath(fixtureDir, relativePath) {
   const expected = path.join(fixtureDir, "expected", relativePath);
   return existsSync(expected) ? expected : path.join(fixtureDir, "upstream", relativePath);
+}
+
+export function seedFixturePages(fixtureDir, generatedContent, destinationRoot) {
+  const frozenRoot = path.join(fixtureDir, "upstream", generatedContent);
+  mkdirSync(destinationRoot, { recursive: true });
+  for (const relativePage of walkFiles(frozenRoot)) {
+    const source = fixtureGoldenPath(fixtureDir, path.join(generatedContent, relativePage));
+    const destination = path.join(destinationRoot, relativePage);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    cpSync(source, destination);
+  }
 }

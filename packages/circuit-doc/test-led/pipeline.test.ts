@@ -10,20 +10,13 @@
  * `createCircuitAdapter` with the real packaged Python validator over the
  * materialized corpus, and comparing the result to the pinned goldens.
  *
- * The committed generated tree lives at `docs.generatedContent` inside the
- * LED fixture's own `upstream/` (root-relative) layout — the real pinned
- * `fixtures/led/upstream/doc/src/content/docs/components/**`, so a dry run
- * against the scratch copy's `generatedRoot` reports zero drift for exactly
- * the reason `pnpm test:led`'s CLI harness (`scripts/check-led-fixture.mjs`)
- * does. The one deliberate difference — `viewModelVersion` moved from the
- * upstream extraction's 1 to this package's 2 (ADR-011) — is why the
- * preflight report is compared against `fixtures/led/expected/`, not
- * `fixtures/led/upstream/`, exactly as the CLI harness does.
+ * The committed output comparison uses the frozen page set and the reviewed
+ * overrides under `fixtures/led/expected/`, the same goldens as the CLI harness.
  */
 
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { after, before, describe, it } from "node:test";
 
 import { ComponentDocsError } from "../src/core/errors.ts";
@@ -34,6 +27,8 @@ import { createCircuitAdapter } from "../src/provider/v1/index.ts";
 import { createProjectValidator } from "../src/config/map.ts";
 import { serializeReport } from "../src/cli/run.ts";
 import type { LoadedProject } from "../src/cli/project.ts";
+// @ts-expect-error TS7016: the shared fixture helper is an untyped repo script.
+import { seedFixturePages } from "../../../scripts/lib/fixture-goldens.mjs";
 import { LED_FIXTURE_DIR, setUpLedProject, type LedScratch } from "./support/led-project.ts";
 
 let scratch: LedScratch;
@@ -154,6 +149,8 @@ describe("the real circuit adapter", () => {
 
 describe("committed output", () => {
   it("matches the committed generated tree and preflight report", async () => {
+    const pagePath = relative(join(scratch.dir, "upstream"), project.paths.generatedRoot);
+    seedFixturePages(LED_FIXTURE_DIR, pagePath, project.paths.generatedRoot);
     const result = await runPipeline(adapter, {
       generatedRoot: project.paths.generatedRoot,
       dryRun: true,
