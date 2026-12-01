@@ -4,6 +4,20 @@ All notable changes to `create-zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.2.4] - 2026-12-01
+
+New projects use runtime 0.5.0 and the
+zudo-doc 15 / ZFB 8 host architecture. Existing projects can follow the
+host migration guide.
+
+## Other changes
+
+- Select runtime `^0.5.0` and pin the zudo-doc and history-server packages at
+  `15.0.1`, with ZFB, its runtime, and Markdown WASM at `8.1.2`.
+- Generate a context-bound documentation route with history and Graphite.
+- Publish Claude resources under `/docs/claude/` and watch those sources
+  alongside ZFB, history, and circuit generation in the dev command.
+
 ## [0.2.3] - 2026-11-12
 
 Version 0.2.3 generates projects on the zudo-doc 10.0.3 / ZFB 6.0.1 family and pairs them with

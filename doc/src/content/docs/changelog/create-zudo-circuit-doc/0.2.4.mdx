@@ -1,0 +1,20 @@
+---
+title: 0.2.4
+description: Scaffold zudo-doc 15.0.1, ZFB 8.1.2, and circuit-doc runtime 0.5.
+sidebar_position: 6
+pagination_next: null
+---
+
+Released: 2026-12-01
+
+New projects use [runtime 0.5.0](../zudo-circuit-doc/0.5.0.mdx) and the
+zudo-doc 15 / ZFB 8 host architecture. Existing projects can follow the
+[host migration guide](../../concepts/ownership-and-upgrades.mdx#migrating-the-host-to-zudo-doc-15-and-zfb-8).
+
+## Other changes
+
+- Select runtime `^0.5.0` and pin the zudo-doc and history-server packages at
+  `15.0.1`, with ZFB, its runtime, and Markdown WASM at `8.1.2`.
+- Generate a context-bound documentation route with history and Graphite.
+- Publish Claude resources under `/docs/claude/` and watch those sources
+  alongside ZFB, history, and circuit generation in the dev command.
