@@ -58,6 +58,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { checkFixture } from "../sync-led-fixture.mjs";
+import { fixtureGoldenPath, walkFiles } from "./fixture-goldens.mjs";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 export const RUNTIME_PACKAGE_DIR = path.join(REPO_ROOT, "packages/circuit-doc");
@@ -78,9 +79,8 @@ const FIXTURES = {
     projectName: "led-fixture-circuit",
     siteName: "LED Regression Fixture",
     // Relative to fixtureDir.
-    goldenGeneratedContent: "upstream/doc/src/content/docs/components",
-    goldenPreflightUpstream: "upstream/doc/component-docs/preflight.json",
-    goldenPreflightExpected: "expected/doc/component-docs/preflight.json",
+    goldenGeneratedContent: "doc/src/content/docs/components",
+    goldenPreflight: "doc/component-docs/preflight.json",
     goldenPublic: "upstream/doc/public",
   },
 };
@@ -317,13 +317,18 @@ export default defineConfig(site);
 
 // --- step 4: seed goldens + committed previews, then git init+commit -------
 
-function seedGoldensAndPreviews(def, outDir, resolvedDocs) {
+export function seedGoldensAndPreviews(def, outDir, resolvedDocs) {
   const generatedDest = path.join(outDir, resolvedDocs.generatedContent);
-  copyTree(path.join(def.fixtureDir, def.goldenGeneratedContent), generatedDest);
+  const frozenPages = path.join(def.fixtureDir, "upstream", def.goldenGeneratedContent);
+  mkdirSync(generatedDest, { recursive: true });
+  for (const relativePage of walkFiles(frozenPages)) {
+    const source = fixtureGoldenPath(def.fixtureDir, path.join(def.goldenGeneratedContent, relativePage));
+    const destination = path.join(generatedDest, relativePage);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    cpSync(source, destination);
+  }
 
-  const preflightSrc = existsSync(path.join(def.fixtureDir, def.goldenPreflightExpected))
-    ? path.join(def.fixtureDir, def.goldenPreflightExpected)
-    : path.join(def.fixtureDir, def.goldenPreflightUpstream);
+  const preflightSrc = fixtureGoldenPath(def.fixtureDir, def.goldenPreflight);
   const preflightDest = path.join(outDir, resolvedDocs.preflight);
   mkdirSync(path.dirname(preflightDest), { recursive: true });
   cpSync(preflightSrc, preflightDest);
@@ -357,12 +362,14 @@ function gitInitCommit(outDir) {
   );
 }
 
-function gitDrift(outDir, relativePaths) {
-  const result = execFileSync("git", ["status", "--porcelain", "--", ...relativePaths], {
+export function assertNoGoldenDrift(outDir, relativePaths) {
+  const drift = execFileSync("git", ["status", "--porcelain", "--", ...relativePaths], {
     cwd: outDir,
     encoding: "utf8",
   });
-  return result;
+  if (drift !== "") {
+    throw new Error(`generate/models produced drift against the seeded LED goldens:\n${drift}`);
+  }
 }
 
 // --- step 5: obtain the runtime package, install, single-instance check ----
@@ -523,10 +530,7 @@ export async function buildFixtureSite(options) {
     const generatedRel = path.relative(outDir, path.join(outDir, resolvedConfig.docs.generatedContent));
     const preflightRel = path.relative(outDir, path.join(outDir, resolvedConfig.docs.preflight));
     const modelsRel = path.join(path.relative(outDir, path.join(outDir, resolvedConfig.docs.publicRoot)), "assets/component-previews/models");
-    const drift = gitDrift(outDir, [generatedRel, preflightRel, modelsRel]);
-    if (drift !== "") {
-      throw new Error(`generate/models produced drift against the seeded LED goldens:\n${drift}`);
-    }
+    assertNoGoldenDrift(outDir, [generatedRel, preflightRel, modelsRel]);
     log("zero generate/models drift against the seeded LED goldens");
 
     log("pnpm run check:site (check-built, scan, check-links --strict-anchors --strict-broken)...");
