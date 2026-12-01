@@ -58,6 +58,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { checkFixture } from "../sync-led-fixture.mjs";
+import { fixtureGoldenPath, seedFixturePages } from "./fixture-goldens.mjs";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 export const RUNTIME_PACKAGE_DIR = path.join(REPO_ROOT, "packages/circuit-doc");
@@ -78,9 +79,8 @@ const FIXTURES = {
     projectName: "led-fixture-circuit",
     siteName: "LED Regression Fixture",
     // Relative to fixtureDir.
-    goldenGeneratedContent: "upstream/doc/src/content/docs/components",
-    goldenPreflightUpstream: "upstream/doc/component-docs/preflight.json",
-    goldenPreflightExpected: "expected/doc/component-docs/preflight.json",
+    goldenGeneratedContent: "doc/src/content/docs/components",
+    goldenPreflight: "doc/component-docs/preflight.json",
     goldenPublic: "upstream/doc/public",
   },
 };
@@ -141,17 +141,26 @@ function gitFixtureStatus() {
 
 function copyLedData(def, outDir) {
   copyTree(path.join(def.fixtureDir, "upstream"), path.join(outDir, "upstream"));
-  // zfb's `claudeResources` feature (wired by the doc/zfb.config.ts this
+  // zudo-doc's `docSources` feature (wired by the doc/zfb.config.ts this
   // harness generates, same as examples/empty) scans a fixed location,
   // `../.claude` relative to `doc/` — the "project root .claude/skills/"
   // convention a real generated project follows. The LED fixture keeps its
   // evidence nested at `upstream/.claude/skills` instead (a fixture-only
   // convenience, unrelated to this harness), so without this extra copy the
-  // generated pages' `/docs/claude-skills/<owner>/` links 404 and
+  // generated pages' `/docs/claude/skills/<owner>/` links 404 and
   // check-links fails. `evidence.bundlesRoot` stays "upstream/.claude/skills"
   // (unchanged) — this is a second, disposable copy for zfb's doc mirror
   // only, never the validator/generator's evidence source of truth.
-  copyTree(path.join(outDir, "upstream/.claude"), path.join(outDir, ".claude"));
+  // The new skill renderer walks nested Markdown. Keep internal audit
+  // reports and the unfilled skill template in the frozen corpus only.
+  const sourceRoot = path.join(outDir, "upstream/.claude");
+  const internalPaths = new Set([
+    path.join("skills", "component-spec-audit", "review-artifacts"),
+    path.join("skills", "component-spec-audit", "assets", "component-skill-template"),
+  ]);
+  copyTree(sourceRoot, path.join(outDir, ".claude"), {
+    filter: (source) => !internalPaths.has(path.relative(sourceRoot, source)),
+  });
   const circuitSrc = path.join(def.fixtureDir, "circuit");
   const circuitDest = path.join(outDir, "circuit");
   mkdirSync(circuitDest, { recursive: true });
@@ -253,7 +262,7 @@ function writePnpmWorkspaceYaml(outDir) {
  * decisions/verification pages, and `--strict-broken` (run in step 6) fails
  * on a header entry pointing at a section that does not exist.
  */
-function buildZfbConfigSource(siteName) {
+function buildZfbConfigSource(siteName, agentResources) {
   return `import { defineConfig } from "zfb/config";
 import { zudoDoc } from "@takazudo/zudo-doc/config";
 
@@ -275,14 +284,10 @@ const site = zudoDoc({
   docHistoryExclude: ["components", "components/**"],
   assetViewer: true,
   strictContentBridge: true,
-  claudeResources: { claudeDir: "../.claude", scanRoot: ".." },
+  docSources: ${agentResources ? '[{ id: "claude", preset: "claude-code", root: "../.claude", scanRoot: ".." }]' : "[]"},
   defaultLocaleOnlyPrefixes: [
     "/docs/components/",
     "/docs/claude/",
-    "/docs/claude-md/",
-    "/docs/claude-skills/",
-    "/docs/claude-agents/",
-    "/docs/claude-commands/",
   ],
   chromeBindingsModule: "./src/chrome-bindings.tsx",
   headerNav: [
@@ -292,7 +297,7 @@ const site = zudoDoc({
       categoryMatch: "components",
       children: [
         { label: "Catalog & Records", path: "/docs/components", categoryMatch: "components" },
-        { label: "Raw agent resources", path: "/docs/claude", categoryMatch: "claude", versioned: false },
+        ${agentResources ? '{ label: "Raw agent resources", path: "/docs/claude", categoryMatch: "claude", versioned: false },' : ""}
       ],
     },
   ],
@@ -317,13 +322,11 @@ export default defineConfig(site);
 
 // --- step 4: seed goldens + committed previews, then git init+commit -------
 
-function seedGoldensAndPreviews(def, outDir, resolvedDocs) {
+export function seedGoldensAndPreviews(def, outDir, resolvedDocs) {
   const generatedDest = path.join(outDir, resolvedDocs.generatedContent);
-  copyTree(path.join(def.fixtureDir, def.goldenGeneratedContent), generatedDest);
+  seedFixturePages(def.fixtureDir, def.goldenGeneratedContent, generatedDest);
 
-  const preflightSrc = existsSync(path.join(def.fixtureDir, def.goldenPreflightExpected))
-    ? path.join(def.fixtureDir, def.goldenPreflightExpected)
-    : path.join(def.fixtureDir, def.goldenPreflightUpstream);
+  const preflightSrc = fixtureGoldenPath(def.fixtureDir, def.goldenPreflight);
   const preflightDest = path.join(outDir, resolvedDocs.preflight);
   mkdirSync(path.dirname(preflightDest), { recursive: true });
   cpSync(preflightSrc, preflightDest);
@@ -357,12 +360,14 @@ function gitInitCommit(outDir) {
   );
 }
 
-function gitDrift(outDir, relativePaths) {
-  const result = execFileSync("git", ["status", "--porcelain", "--", ...relativePaths], {
+export function assertNoGoldenDrift(outDir, relativePaths) {
+  const drift = execFileSync("git", ["status", "--porcelain", "--", ...relativePaths], {
     cwd: outDir,
     encoding: "utf8",
   });
-  return result;
+  if (drift !== "") {
+    throw new Error(`generate/models produced drift against the seeded LED goldens:\n${drift}`);
+  }
 }
 
 // --- step 5: obtain the runtime package, install, single-instance check ----
@@ -499,7 +504,7 @@ export async function buildFixtureSite(options) {
     writeRootPackageJson(outDir, def, dependency);
     writeDocPackageJson(outDir, def, dependency);
     writePnpmWorkspaceYaml(outDir);
-    writeText(path.join(outDir, "doc/zfb.config.ts"), buildZfbConfigSource(def.siteName));
+    writeText(path.join(outDir, "doc/zfb.config.ts"), buildZfbConfigSource(def.siteName, resolvedConfig.docs.agentResources !== false));
     cpSync(path.join(REPO_ROOT, "examples/empty/.gitignore"), path.join(outDir, ".gitignore"));
 
     seedGoldensAndPreviews(def, outDir, resolvedConfig.docs);
@@ -523,10 +528,7 @@ export async function buildFixtureSite(options) {
     const generatedRel = path.relative(outDir, path.join(outDir, resolvedConfig.docs.generatedContent));
     const preflightRel = path.relative(outDir, path.join(outDir, resolvedConfig.docs.preflight));
     const modelsRel = path.join(path.relative(outDir, path.join(outDir, resolvedConfig.docs.publicRoot)), "assets/component-previews/models");
-    const drift = gitDrift(outDir, [generatedRel, preflightRel, modelsRel]);
-    if (drift !== "") {
-      throw new Error(`generate/models produced drift against the seeded LED goldens:\n${drift}`);
-    }
+    assertNoGoldenDrift(outDir, [generatedRel, preflightRel, modelsRel]);
     log("zero generate/models drift against the seeded LED goldens");
 
     log("pnpm run check:site (check-built, scan, check-links --strict-anchors --strict-broken)...");

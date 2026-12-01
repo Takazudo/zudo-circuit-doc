@@ -740,16 +740,16 @@ async function emptyFixtureFlow({
     pass("INIT-01", "the built /docs/components/ page carries the zero-state catalog copy and no record detail pages");
   });
 
-  await scenario("INIT-02", "/docs/claude-skills/ exists and no component-preview assets were published", async () => {
-    const claudeSkillsDir = path.join(hostDir, "doc", "dist", "docs", "claude-skills");
-    assert(existsSync(claudeSkillsDir), "doc/dist/docs/claude-skills/ was not built");
+  await scenario("INIT-02", "/docs/claude/skills/ exists and no component-preview assets were published", async () => {
+    const claudeSkillsDir = path.join(hostDir, "doc", "dist", "docs", "claude", "skills");
+    assert(existsSync(claudeSkillsDir), "doc/dist/docs/claude/skills/ was not built");
     // The models step keeps a stable (possibly empty) directory structure
     // even at zero selections, so the honest zero-component assertion is
     // "no preview asset files exist", not "the directory is absent".
     const previewsDir = path.join(hostDir, "doc", "dist", "assets", "component-previews");
     const previewFiles = existsSync(previewsDir) ? await listFiles(previewsDir) : [];
     assert(previewFiles.length === 0, `an empty project must not publish any component-preview asset files, found: ${previewFiles.join(", ")}`);
-    pass("INIT-02", "/docs/claude-skills/ was built and no component-preview asset files were published");
+    pass("INIT-02", "/docs/claude/skills/ was built and no component-preview asset files were published");
   });
 
   // --- negative scenarios (fresh copies) ----------------------------------

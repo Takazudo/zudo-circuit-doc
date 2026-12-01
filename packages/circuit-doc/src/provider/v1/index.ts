@@ -84,7 +84,7 @@ export const CIRCUIT_ADAPTER_ID = "circuit-component-spec";
 /**
  * The bundle the cross-component rules live in. Also the last segment of the
  * raw agent route the integration page links back to
- * (`/docs/claude-skills/circuit-spec-integration/`).
+ * (`/docs/claude/skills/circuit-spec-integration/`).
  */
 export const DEFAULT_INTEGRATION_OWNER_SKILL = "circuit-spec-integration";
 

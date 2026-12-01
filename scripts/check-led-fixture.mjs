@@ -25,12 +25,13 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { checkFixture } from "./sync-led-fixture.mjs";
+import { fixtureGoldenPath, walkFiles } from "./lib/fixture-goldens.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -137,25 +138,6 @@ function assertPass(name, result) {
   }
 }
 
-function walkFiles(root) {
-  const out = [];
-  const stack = [""];
-  while (stack.length > 0) {
-    const rel = stack.pop();
-    for (const entry of readdirSync(path.join(root, rel), { withFileTypes: true })) {
-      const childRel = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isDirectory()) stack.push(childRel);
-      else out.push(childRel);
-    }
-  }
-  return out.sort();
-}
-
-function goldenPathFor(relFromUpstream) {
-  const overridden = path.join(FIXTURE_DIR, "expected", relFromUpstream);
-  return existsSync(overridden) ? overridden : path.join(FIXTURE_DIR, "upstream", relFromUpstream);
-}
-
 function unifiedDiff(goldenPath, actualPath) {
   const result = spawnSync("diff", ["-u", goldenPath, actualPath], { encoding: "utf8" });
   return result.stdout || result.stderr || `(diff produced no textual output; exit ${result.status})`;
@@ -172,7 +154,7 @@ function compareGeneratedOutput(copyDir) {
   const mismatches = [];
   for (const rel of relPaths) {
     const actualPath = path.join(copyDir, "upstream", rel);
-    const goldenPath = goldenPathFor(rel);
+    const goldenPath = fixtureGoldenPath(FIXTURE_DIR, rel);
     if (!readFileSync(actualPath).equals(readFileSync(goldenPath))) {
       mismatches.push({ rel, goldenPath, actualPath });
     }

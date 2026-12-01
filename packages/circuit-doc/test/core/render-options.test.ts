@@ -66,8 +66,8 @@ describe("agentResources toggle", () => {
   it("suppresses the catalog entry's agent-resource link but still names the bundle", () => {
     const withLinks = renderCatalog(model).contents;
     const withoutLinks = renderCatalog(model, off).contents;
-    assert.ok(withLinks.includes(`(/docs/claude-skills/${FIXTURE_IDS.ownerSkill}/)`));
-    assert.ok(!withoutLinks.includes("/docs/claude-skills/"));
+    assert.ok(withLinks.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
+    assert.ok(!withoutLinks.includes("/docs/claude/skills/"));
     assert.ok(withoutLinks.includes(`\`${FIXTURE_IDS.ownerSkill}\``));
     assert.ok(withoutLinks.includes("Agent-resource links are disabled"));
   });
@@ -75,16 +75,16 @@ describe("agentResources toggle", () => {
   it("suppresses the integration page's owning-bundle links but still names them", () => {
     const withLinks = renderIntegration(model, index).contents;
     const withoutLinks = renderIntegration(model, index, off).contents;
-    assert.ok(withLinks.includes("(/docs/claude-skills/circuit-fixture-integration/)"));
-    assert.ok(!withoutLinks.includes("/docs/claude-skills/"));
+    assert.ok(withLinks.includes("(/docs/claude/skills/circuit-fixture-integration/)"));
+    assert.ok(!withoutLinks.includes("/docs/claude/skills/"));
     assert.ok(withoutLinks.includes("`circuit-fixture-integration`"));
   });
 
   it("suppresses a record's own owning-bundle link but still names it", () => {
     const withLinks = renderRecord(driver, index).contents;
     const withoutLinks = renderRecord(driver, index, off).contents;
-    assert.ok(withLinks.includes(`(/docs/claude-skills/${FIXTURE_IDS.ownerSkill}/)`));
-    assert.ok(!withoutLinks.includes("/docs/claude-skills/"));
+    assert.ok(withLinks.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
+    assert.ok(!withoutLinks.includes("/docs/claude/skills/"));
     assert.ok(withoutLinks.includes(`\`${FIXTURE_IDS.ownerSkill}\``));
   });
 });

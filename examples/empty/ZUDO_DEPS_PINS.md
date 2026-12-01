@@ -14,11 +14,11 @@ Updated by `/dev-bump-zudo-deps` on every sync — keep `pinned:` accurate.
   `doc/src/styles/global.css` (the Wind CSS import chain; the `:root` override slot is empty
   by design), `doc/scripts/check-links.js`
 - source: `packages/create-zudo-doc/templates/base/{pages/docs/[[...slug]].tsx,pages/index.tsx,tsconfig.json,src/styles/global.css,scripts/check-links.js}`
-  (the pinned `create-zudo-doc@10.0.3` output, generated from published bytes and re-derived by the zudo-circuit-doc monorepo's upstream-scaffold parity check)
+  (the pinned `create-zudo-doc@15.0.1` output, generated from published bytes and re-derived by the zudo-circuit-doc monorepo's upstream-scaffold parity check)
 - track: releases
-- pinned: c7210d5cbb26c3b765271b71c0c8effd01f54995 (create-zudo-doc@10.0.3 npm gitHead)
-- updated: 2026-11-12
-- sync: run `create-zudo-doc@10.0.3` into a scratch dir and diff its project output against the
+- pinned: 0dc02bad4c448444e52fc83734627150ff2b2edf (create-zudo-doc@15.0.1 npm gitHead)
+- updated: 2026-12-01
+- sync: run `create-zudo-doc@15.0.1` into a scratch dir and diff its project output against the
   files listed above; `/dev-bump-zudo-deps` performs the upstream-scaffold parity check (#24) the
   same way
 - notes: `doc/scripts/check-links.js` is byte-identical to upstream — it resolves paths from
@@ -26,7 +26,7 @@ Updated by `/dev-bump-zudo-deps` on every sync — keep `pinned:` accurate.
   script with pnpm's `--dir doc` flag (cwd becomes `doc/`) rather than pointing `node` at the
   script's path from the project root, to keep the vendored file unmodified.
   `doc/pages/docs/[[...slug]].tsx` carries one added line beyond the upstream docHistory-patched
-  stub: `import "../lib/_circuit-doc-islands";` (ADR-016). `doc/src/styles/global.css` has one
+  stub (which now uses `createChromeLoader` and context-bound content): `import "../lib/_circuit-doc-islands";` (ADR-016). `doc/src/styles/global.css` has one
   added `@import "@takazudo/zudo-circuit-doc/styles.css";` line after the upstream
   `@takazudo/zudo-doc/features.css` import (ADR-015). Re-apply both after any re-copy.
 
@@ -40,10 +40,10 @@ Updated by `/dev-bump-zudo-deps` on every sync — keep `pinned:` accurate.
 - files: `doc/package.json`
 - source: n/a (registry release, not a vendored file copy)
 - track: releases
-- pinned: 6.0.1
-- updated: 2026-11-12
+- pinned: 51d622e060948a7c48a1adca41a28b5153f0b1ec (v8.1.2)
+- updated: 2026-12-01
 - sync: bump `doc/package.json` (registry dep edit), not a file sync
 - notes: keep the three engine packages aligned. zudo-doc/history-server/create-zudo-doc are
-  each published at 10.0.3. Runtime peers are ^10.0.3 / ^6.0.1; integration requires strict packed-consumer
+  each published at 15.0.1. Runtime peers are ^15.0.1 / ^8.1.2; integration requires strict packed-consumer
   registration, unchanged LED publication scans and browser checks. Node 24 LTS
-  (>=24 <25) is required by zudo-doc 7; keep pnpm 11.5.2; the doc host pins TypeScript ^7.0.2 as create-zudo-doc 10 generates.
+  (>=24 <25) is required by zudo-doc 7; keep pnpm 11.5.2; the doc host pins TypeScript ^7.0.2 as create-zudo-doc 15 generates.

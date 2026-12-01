@@ -128,13 +128,13 @@ describe("link integrity", () => {
   });
 
   it("leaves routes outside the generated tree to the built-site check", () => {
-    // These pages come from zudo-doc's claudeResources generator, which this
+    // These pages come from zudo-doc's docSources generator, which this
     // run never sees. Resolving them here would fail every build.
     assert.equal(
       breaks([
         page("index.mdx", [
           linkTo(route("/docs/claude/")),
-          linkTo(route("/docs/claude-skills/component-al8860mp-13/")),
+          linkTo(route("/docs/claude/skills/component-al8860mp-13/")),
         ]),
       ]),
       null,

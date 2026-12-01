@@ -401,7 +401,7 @@ describe("integration page", () => {
   });
 
   it("links back to the bundle the rules are stored in", () => {
-    assert.ok(page.includes("(/docs/claude-skills/circuit-fixture-integration/)"));
+    assert.ok(page.includes("(/docs/claude/skills/circuit-fixture-integration/)"));
   });
 
   it("keeps the index anchor other pages link by", () => {

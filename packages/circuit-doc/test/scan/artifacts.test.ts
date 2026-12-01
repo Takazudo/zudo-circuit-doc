@@ -19,6 +19,7 @@ import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import searchIndexPlugin from "@takazudo/zudo-doc/plugins/search-index";
 
 import { ComponentDocsError } from "../../src/core/errors.ts";
 import { harvestCanaries, type ScanTarget } from "../../src/core/scan.ts";
@@ -193,6 +194,59 @@ describe("a correctly built dist tree passes", () => {
   });
 });
 
+describe("search index publication (#164)", () => {
+  for (const limit of [undefined, 3000]) {
+    it(`keeps public table cells distinct with ${limit ?? "the default"} search body length`, async () => {
+      const root = join(scratch, `search-table-${limit ?? "default"}`);
+      const model = fixtureModel();
+      const { identity } = model.records[0]!;
+      const docsDir = join(root, "generated");
+      const project = await writeSyntheticProject(root, model, { generatedRoot: docsDir });
+      const row = `| ${identity.function} | ${identity.mpn} |`;
+      const paragraph = "This is ordinary example documentation. ".repeat(12).trimEnd();
+      await writeFile(
+        join(docsDir, "records", "index.mdx"),
+        `---\nslug: components/records\ntitle: Example records\n---\n\n${paragraph}\n\n| Function | Part |\n| --- | --- |\n${row}\n\n${paragraph.repeat(8)}\n`,
+      );
+
+      const outDir = join(root, "search");
+      assert.ok(searchIndexPlugin.postBuild);
+      await searchIndexPlugin.postBuild({
+        projectRoot: root,
+        scratchDir: join(root, ".zfb"),
+        outDir,
+        config: {},
+        options: limit === undefined ? { docsDir } : { docsDir, maxBodyLength: limit },
+        logger: { info() {}, warn() {}, error() {} },
+      });
+      const indexed: { url: string; body: string }[] =
+        JSON.parse(await readFile(join(outDir, "search-index.json"), "utf8"));
+      const index = indexed.find((entry) => entry.url === "/docs/components/records");
+      assert.ok(index);
+      assert.equal(index.body.length, 3000);
+      assert.ok(index.body.indexOf(row) > 300);
+      const searchIndexPath = join(project.distRoot, "search-index.json");
+      const entries: unknown[] = JSON.parse(await readFile(searchIndexPath, "utf8"));
+      await writeFile(searchIndexPath, JSON.stringify([...entries, index]));
+
+      const canaries = harvestCanaries(
+        [{ positive: [`${identity.function} ${identity.mpn}`] }],
+        { deniedKeys: ["positive"] },
+      );
+      assert.equal(canaries.length, 1);
+      await runArtifactScan({
+        publicCanonicalHashes: [],
+        policy: policy(),
+        paths: project,
+        docsRoot: project.docsRoot,
+        canaries,
+        model,
+        agentSkillRoot: null,
+      });
+    });
+  }
+});
+
 describe("adversarial: a canary leak fails closed", () => {
   it("fails when a denied value leaks into a built record page", async () => {
     const model = fixtureModel();
@@ -320,6 +374,32 @@ describe("adversarial: a denied owner-skill canary leak fails closed", () => {
       );
     });
   }
+});
+
+describe("ZFB island payloads", () => {
+  it("counts bare empty props and checks quoted props for evidence-model keys", async () => {
+    const model = fixtureModel();
+    const project = await writeSyntheticProject(join(scratch, "island-props"), model);
+    const {[0]: record} = model.records;
+    assert.ok(record);
+    const html = recordDistHtmlPath(project, record.identity.slug);
+    const input = {
+      publicCanonicalHashes: [],
+      policy: policy(),
+      paths: project,
+      docsRoot: project.docsRoot,
+      canaries: canaryFor("Example payload sentinel"),
+      model,
+      agentSkillRoot: null,
+    };
+
+    await appendFile(html, `<div data-props={} data-zfb-island=Example></div>`);
+    const report = await runArtifactScan(input);
+    assert.ok(report.lines.includes("hydration payloads     1 checked, none carrying evidence-model keys"));
+
+    await appendFile(html, `<div data-props="{&quot;recordId&quot;:&quot;example-record&quot;}" data-zfb-island="Example"></div>`);
+    await rejectsWith(runArtifactScan(input), "PUBLICATION_POLICY", /hydration payload\(s\) carry evidence-model keys/u);
+  });
 });
 
 describe("adversarial: a credential pattern fails closed", () => {

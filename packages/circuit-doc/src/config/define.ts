@@ -53,7 +53,7 @@ export type DocsConfig = {
   /** Previews go under `<publicRoot>/assets/component-previews/{footprints,models}`. */
   readonly publicRoot: ConfigPath;
   readonly dist: ConfigPath;
-  /** Generated pages link `/docs/claude/` and `/docs/claude-skills/<owner>/` (requires zudo-doc `claudeResources`). Default `true`. */
+  /** Generated pages link `/docs/claude/` and `/docs/claude/skills/<owner>/` (requires zudo-doc `docSources`). Default `true`. */
   readonly agentResources?: boolean;
   /** LED fixture only: the legacy generated-page marker. */
   readonly generatedMarker?: string;

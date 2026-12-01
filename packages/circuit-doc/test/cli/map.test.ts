@@ -148,7 +148,7 @@ describe("mapCircuitConfig", () => {
       const { resolved } = await fixtureWithMatrix(field);
       const error = await rejectsAdapter(mapCircuitConfig(resolved), /owner-skill DENY cannot hold/u);
       assert.deepEqual(error.detail.fields, [field]);
-      assert.match(error.message, /\/docs\/claude-skills\/<owner>\//u);
+      assert.match(error.message, /\/docs\/claude\/skills\/<owner>\//u);
       assert.match(error.message, /owner-skill inventory/u);
       assert.match(error.message, /set docs\.agentResources: false or publish the denied field/u);
     });

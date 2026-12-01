@@ -22,7 +22,7 @@ export const CIRCUIT_PUBLICATION_MATRIX: PublicationMatrix = {
   "record.kind": "PUBLISH",
   "record.parentRecordId": "PUBLISH",
   "record.lineId": "PUBLISH",
-  // The owner bundle's name. Already public: `/docs/claude-skills/<name>/` is
+  // The owner bundle's name. Already public: `/docs/claude/skills/<name>/` is
   // generated for every bundle and is on the live site, so this publishes a
   // route that exists rather than a new fact about the project.
   "record.ownerSkill": "PUBLISH",
@@ -103,7 +103,7 @@ export const CIRCUIT_PUBLICATION_MATRIX: PublicationMatrix = {
   "interaction.verdict": "PUBLISH",
 
   "integration.ruleId": "PUBLISH",
-  // Same decision as `record.ownerSkill`: `/docs/claude-skills/<name>/` is
+  // Same decision as `record.ownerSkill`: `/docs/claude/skills/<name>/` is
   // already generated for this bundle and is on the live site, so this
   // publishes an existing route rather than a new fact about the project.
   "integration.ownerSkill": "PUBLISH",

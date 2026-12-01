@@ -15,10 +15,14 @@ export default defineConfig(
     docHistory: true,
     sidebarToggle: true,
     tocToggle: true,
-    claudeResources: {
-      claudeDir: "../packages/create-zudo-circuit-doc/templates/default/.claude",
-      scanRoot: "../packages/create-zudo-circuit-doc/templates/default",
-    },
+    docSources: [
+      {
+        id: "claude",
+        preset: "claude-code",
+        root: "../packages/create-zudo-circuit-doc/templates/default/.claude",
+        scanRoot: "../packages/create-zudo-circuit-doc/templates/default",
+      },
+    ],
     changelogs: [
       {
         sourceDir: "src/content/docs/changelog/zudo-circuit-doc",
