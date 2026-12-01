@@ -313,10 +313,10 @@ describe("record page — structure", () => {
     // convincingly wrong link is worse than a stated absence.
     assert.ok(driverPage.includes("## Raw agent resource"));
     assert.ok(driverPage.includes("the bundle is right and this page is stale"));
-    assert.ok(driverPage.includes(`(/docs/claude-skills/${FIXTURE_IDS.ownerSkill}/)`));
-    assert.ok(catalogPage.includes(`(/docs/claude-skills/${FIXTURE_IDS.ownerSkill}/)`));
-    assert.ok(!driverPage.includes("(/docs/claude-skills/)"));
-    assert.ok(!catalogPage.includes("(/docs/claude-skills/)"));
+    assert.ok(driverPage.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
+    assert.ok(catalogPage.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
+    assert.ok(!driverPage.includes("(/docs/claude/skills/)"));
+    assert.ok(!catalogPage.includes("(/docs/claude/skills/)"));
   });
 });
 

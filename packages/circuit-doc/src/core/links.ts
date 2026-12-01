@@ -15,7 +15,7 @@
  * before anything is written.
  *
  * SCOPE, precisely: destinations inside `/docs/components/` and same-page
- * fragments. Links out of the tree — `/docs/claude-skills/<bundle>/` and the
+ * fragments. Links out of the tree — `/docs/claude/skills/<bundle>/` and the
  * `/docs/claude/` hub — are pages zudo-doc generates from `.claude/`, which
  * this run never sees, so they are deliberately NOT resolved here. Those are
  * verified against the built site.

@@ -101,7 +101,7 @@ describe("owner skill and package membership DENY projection", () => {
       assert.equal(page.includes(RECORD_OWNER), false, `page ${position} leaked the record owner`);
       assert.equal(page.includes(INTEGRATION_OWNER), false, `page ${position} leaked the integration owner`);
       assert.equal(page.includes("Owner skill"), false, `page ${position} rendered the owner label`);
-      assert.equal(page.includes("/docs/claude-skills/"), false, `page ${position} rendered an owner route`);
+      assert.equal(page.includes("/docs/claude/skills/"), false, `page ${position} rendered an owner route`);
     }
   });
 
@@ -116,7 +116,7 @@ describe("owner skill and package membership DENY projection", () => {
       const page = renderIntegration(model, recordIndex, options).contents;
       assert.ok(page.includes("No owning bundle is identified in the published model"));
       assert.equal(page.includes(INTEGRATION_OWNER), false);
-      assert.equal(page.includes("/docs/claude-skills/"), false);
+      assert.equal(page.includes("/docs/claude/skills/"), false);
     }
   });
 
@@ -133,12 +133,12 @@ describe("owner skill and package membership DENY projection", () => {
 
     assert.ok(recordPage.includes("Owner skill"));
     assert.ok(recordPage.includes(RECORD_OWNER));
-    assert.ok(recordPage.includes(`/docs/claude-skills/${RECORD_OWNER}/`));
+    assert.ok(recordPage.includes(`/docs/claude/skills/${RECORD_OWNER}/`));
     assert.ok(catalogPage.includes("Owner skill"));
     assert.ok(catalogPage.includes(RECORD_OWNER));
-    assert.ok(catalogPage.includes(`/docs/claude-skills/${RECORD_OWNER}/`));
+    assert.ok(catalogPage.includes(`/docs/claude/skills/${RECORD_OWNER}/`));
     assert.ok(integrationPage.includes(INTEGRATION_OWNER));
-    assert.ok(integrationPage.includes(`/docs/claude-skills/${INTEGRATION_OWNER}/`));
+    assert.ok(integrationPage.includes(`/docs/claude/skills/${INTEGRATION_OWNER}/`));
     assert.ok(landingPage.includes("(/docs/claude/)"));
   });
 });

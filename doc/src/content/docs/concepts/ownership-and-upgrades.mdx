@@ -16,7 +16,7 @@ sidebar_position: 4
 | `circuit/publication/selection.json`, `circuit/publication/assets.json` | Project | Yes, as a reviewed diff — see [Publication](./publication.mdx) |
 | `circuit/cad-receipts/` | Project | Yes, created when the first asset is acquired |
 | `circuit.config.ts` | Project | Yes |
-| `doc/zfb.config.ts` | Project | Yes — `headerNav`, `headerRightItems`, `footer`, `claudeResources`, etc. See [Adding an authored section](#adding-an-authored-section) below before adding a nav entry |
+| `doc/zfb.config.ts` | Project | Yes — `headerNav`, `headerRightItems`, `footer`, `docSources`, etc. See [Adding an authored section](#adding-an-authored-section) below before adding a nav entry |
 | `doc/src/chrome-bindings.tsx`, `doc/src/styles/global.css`, and the rest of `doc/src/**` outside `content/docs/components/` | Project | Yes |
 | `doc/public/**`, excluding the generator-owned `doc/public/assets/component-previews/**` below | Project | Yes, subject to the [publication assets allowlist](./publication.mdx#the-assets-allowlist) for anything that shouldn't be public |
 | Root `package.json` `scripts` | Project | Yes — a custom pre-build step, a deploy hook, or any other project-specific command goes here; see [Workflows → Migrating an existing project](../workflows/migrate-existing-project.mdx#what-cannot-be-ported) for why this is the seam for things that can't be ported directly |
@@ -70,6 +70,29 @@ To refresh a project's scaffold by hand after a new `create-zudo-doc` release:
 3. Re-apply the project-specific lines `ZUDO_DEPS_PINS.md`'s notes call out (they are not part of
    the upstream scaffold, and a plain re-copy would silently drop them).
 4. Update `ZUDO_DEPS_PINS.md`'s `pinned:`/`updated:` fields.
+
+## Migrating the host to zudo-doc 15 and ZFB 8
+
+1. Update zudo-doc, history-server and the three ZFB packages together. This
+   host uses zudo-doc/history-server 15.0.1 and ZFB/runtime/md-wasm 8.1.2.
+2. Start from the published create-zudo-doc 15.0.1 route stub. Keep your
+   circuit island seed, explicit history boundary, virtual chrome bindings and
+   all six MDX registrations. Use `createChromeLoader` with request content,
+   async `paths`, and `getDocPageStaticProps` to prepare documents.
+3. Replace the former resource settings with `docSources`. For a standard
+   project, set `{ id: "claude", preset: "claude-code", root: "../.claude", scanRoot: ".." }`
+   and retain any existing custom roots. Update links to
+   `/docs/claude/skills/`, `/docs/claude/instructions/`,
+   `/docs/claude/commands/` and `/docs/claude/agents/`. One
+   `/docs/claude/` locale-only prefix covers the entire mount.
+4. Add `zudo-doc sources watch` to the doc host's parallel dev scripts.
+   Review old generated source files before building. Remove only files in
+   the old resource mounts that carry the generator's `generated: true`
+   frontmatter. Preserve authored content.
+5. Run the host build, strict link check and artifact scan. Exercise search,
+   history, client navigation, and source edits in the dev server. For owner
+   bundles governed by DENY, remove the matching document source and links in
+   addition to setting `docs.agentResources: false`.
 
 ## Migrating the 0.3 runtime family to 0.4
 

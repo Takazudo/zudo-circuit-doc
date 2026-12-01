@@ -305,7 +305,7 @@ export function harvestCanaries(
  * This is the same subtraction `harvestCanaries` performs, extended past the
  * evidence tree. A denied provider value can be independently public for
  * reasons that have nothing to do with this generator: the narrative docs are
- * hand-authored and name parts in prose, and `claudeResources` mirrors every
+ * hand-authored and name parts in prose, and `docSources` mirrors every
  * `SKILL.md` verbatim — and a routing prompt is, unsurprisingly, close to the
  * skill's own description. Four values in this corpus are in exactly that
  * position.

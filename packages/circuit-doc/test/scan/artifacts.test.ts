@@ -376,6 +376,32 @@ describe("adversarial: a denied owner-skill canary leak fails closed", () => {
   }
 });
 
+describe("ZFB island payloads", () => {
+  it("counts bare empty props and checks quoted props for evidence-model keys", async () => {
+    const model = fixtureModel();
+    const project = await writeSyntheticProject(join(scratch, "island-props"), model);
+    const {[0]: record} = model.records;
+    assert.ok(record);
+    const html = recordDistHtmlPath(project, record.identity.slug);
+    const input = {
+      publicCanonicalHashes: [],
+      policy: policy(),
+      paths: project,
+      docsRoot: project.docsRoot,
+      canaries: canaryFor("Example payload sentinel"),
+      model,
+      agentSkillRoot: null,
+    };
+
+    await appendFile(html, `<div data-props={} data-zfb-island=Example></div>`);
+    const report = await runArtifactScan(input);
+    assert.ok(report.lines.includes("hydration payloads     1 checked, none carrying evidence-model keys"));
+
+    await appendFile(html, `<div data-props="{&quot;recordId&quot;:&quot;example-record&quot;}" data-zfb-island="Example"></div>`);
+    await rejectsWith(runArtifactScan(input), "PUBLICATION_POLICY", /hydration payload\(s\) carry evidence-model keys/u);
+  });
+});
+
 describe("adversarial: a credential pattern fails closed", () => {
   it("fails on an AWS access key id in a built artifact", async () => {
     const model = fixtureModel();

@@ -2,10 +2,10 @@
 node_modules
 dist
 .zfb
-# zudo-doc copies installed package-owned route sources here during builds.
+# Legacy zudo-doc generated route cache.
 .zudo-doc/
 
-# Generated Claude Code resource docs
+# Generated Claude Code document-source output (including legacy mounts)
 src/content/docs/claude/
 src/content/docs/claude-md/
 src/content/docs/claude-commands/

@@ -52,7 +52,7 @@ export function samePage(fragment: Anchor): Route {
 }
 
 /**
- * The hub above `/docs/claude-skills/` and `/docs/claude-md/`.
+ * The hub above `/docs/claude/skills/` and `/docs/claude/instructions/`.
  *
  * Reached through the sixth header item's dropdown rather than a header entry
  * of its own; the landing page also links to it so the raw agent-resource tree
@@ -64,14 +64,14 @@ export const AGENT_RESOURCES_HUB_ROUTE: Route = route("/docs/claude/");
  * The raw agent resource a record's evidence actually lives in.
  *
  * The doc site publishes every `.claude/skills/<name>/SKILL.md` at this route
- * (`claudeResources` in `zfb.config.ts`), so this links the projection back to
+ * (`docSources` in `zfb.config.ts`), so this links the projection back to
  * the thing it is a projection OF. It is deliberately a link and not a copy:
  * the bundle is the source of truth and the generated pages must not restate
  * it. Suppressed site-wide by `RenderOptions.agentResources` (see
- * `render/shared.ts`) for a project that has not wired `claudeResources` up.
+ * `render/shared.ts`) for a project that has not wired `docSources` up.
  */
 export function agentResourceRoute(ownerSkill: string): Route {
-  return route(`/docs/claude-skills/${ownerSkill}/`);
+  return route(`/docs/claude/skills/${ownerSkill}/`);
 }
 
 // --- asset bases ---------------------------------------------------------

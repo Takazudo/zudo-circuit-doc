@@ -1,78 +1,61 @@
 # First-party dependency and scaffold provenance
 
-Recorded 2026-11-12 for the zudo-doc 10.0.3 / ZFB 6.0.1 update (ADR-027), on top of the
-9.1.4 / 5.2.2 family (ADR-026). Historical release notes and the frozen LED corpus retain
-their original pins. Runtime 0.3.1 and initializer 0.2.2 are published; this family ships
-in the next runtime (0.4.0) and initializer releases.
+Recorded 2026-12-01 for the zudo-doc 15.0.1 / ZFB 8.1.2 migration (ADR-028).
+The frozen LED input and historical release notes retain their original pins.
 
-## Published family
-
-| Package | Previous lockfile version | Selected version |
+| Published family | Previous lockfile version | Selected version |
 | --- | --- | --- |
-| `@takazudo/zfb` | 5.2.2 | 6.0.1 |
-| `@takazudo/zfb-runtime` | 5.2.2 | 6.0.1 |
-| `@takazudo/zfb-md-wasm` | 5.2.2 | 6.0.1 |
-| `@takazudo/zudo-doc` | 9.1.4 | 10.0.3 |
-| `@takazudo/zudo-doc-history-server` | 9.1.4 | 10.0.3 |
-| `create-zudo-doc` (unscoped, root tool only) | 9.1.4 | 10.0.3 |
+| `@takazudo/zfb`, `@takazudo/zfb-runtime`, `@takazudo/zfb-md-wasm` | 6.0.1 | 8.1.2 |
+| `@takazudo/zudo-doc`, `@takazudo/zudo-doc-history-server`, `create-zudo-doc` | 10.0.3 | 15.0.1 |
 
-All six targets are the `latest` stable releases, resolved from npm metadata (no stale-tag or
-graduation flags). zudo-doc 10.0.3 requires the ZFB family at `^6.0.1` and history-server at
-`^10.0.0`, so the family moves together. Development and host pins stay exact. Runtime peers
-rise to `@takazudo/zudo-doc: ^10.0.3` and `@takazudo/zfb: ^6.0.1` (breaking for hosts on
-zudo-doc 9). Node stays on 24 LTS (`>=24 <25`), pnpm 11.5.2 and Python >=3.10. The monorepo
-toolchain stays on TypeScript 5.9; the doc hosts and the generated template pin TypeScript
-`^7.0.2` and `diff ^8.0.4 || ^9.0.0`, following create-zudo-doc 10's generator (parity-checked).
-
-The resolver again proposed moving the initializer test fixture's `@takazudo/zudo-circuit-doc`
-range (to `^0.3.1`); that was rejected because the test fixtures pin their own contracts.
-`workspace:*` contracts are preserved.
-
-The exact release-age exception becomes `@takazudo/zfb-slugify@6.0.1`, matching
-ZFB's required dependency.
+These are the public `latest` releases used for this batch. ZFB runtime peers on
+exactly 8.1.2. The CLI requires slugify 8.1.2 and optionally installs the matching
+native carrier on each platform. The root release-age exception is specifically
+`@takazudo/zfb-slugify@8.1.2`. zudo-doc peers on ZFB ^8.1.0 and zod ^4.3.6.
+The hosts also use its WASM, history ^15.0.0 and diff ^8 || ^9 peers. KaTeX,
+the design-token panel, and MCP remain disabled. Workspace specs and the old
+initializer test fixture's ^0.1.0 references keep their existing meaning.
 
 ## create-zudo-doc scaffold
 
 - repo: `zudolab/zudo-doc`
 - source: `packages/create-zudo-doc/templates/base/` and
   `packages/create-zudo-doc/src/scaffold.ts` (feature composition)
-- pinned: `c7210d5cbb26c3b765271b71c0c8effd01f54995` (npm `gitHead` of `create-zudo-doc@10.0.3`;
-  tags were not re-verified from the updating session)
-- package: `create-zudo-doc@10.0.3`
-- integrity: `sha512-kr8DJEI51TmnS/fAzeH5IQM2mRLBgXKjJp7R0KABS5fwdcuxr5EXk8FUCYIZ/Sg2tuhTNMMjNJoWgrwQXeo3Hw==`
-- updated: 2026-11-12
-- files: canonical `examples/empty/doc/{pages,tsconfig.json,src/styles/global.css,scripts/check-links.js}`;
-  generated `packages/create-zudo-circuit-doc/templates/default`; corresponding
-  minimal/documentation host glue; `scripts/lib/fixture-site.mjs`
-- sync: generate a separate reference with `generateUpstreamScaffold()` from
-  `scripts/check-upstream-scaffold.mjs`, then run `pnpm sync:template`,
-  `pnpm check:upstream-scaffold` and `pnpm check:template`
-- notes: the 10.0.3 generator changes the comment on the docHistory-patched docs route
-  (`DocHistoryBoundary as DocHistory` from `@takazudo/zudo-doc/doc-history-area`) and the
-  generated `typescript`/`diff` pins; all four hosts take them. The eleven default features are
-  unchanged. Retain the eleven-feature selection, `DocHistoryBoundary`, circuit
-  stylesheet after feature CSS, direct six-component MDX registry, islands route
-  import and seed, local content/routes/header/sidebar, asset viewer, history
-  exclusions, strict links, generated-project install policy (`allowBuilds: esbuild: true`,
-  still written by the 10.x generator) and the explicit `themePack: "graphite"` with
-  `themePacks: ["graphite"]` (ADR-026). The relative aliases and absence of `baseUrl` remain unchanged.
+- pinned: `0dc02bad4c448444e52fc83734627150ff2b2edf` (verified npm gitHead and peeled v15.0.1)
+- package: `create-zudo-doc@15.0.1`
+- integrity: `sha512-AqKwnVmxSd4C9RVUZ5hmjhDKX85pt8O0gr9acvqtIlXJGI3+SYya8j1VOv5ElI+T9q915QZwRtejT+S9Z9FPgw==`
+- updated: 2026-12-01
+- files: the canonical `examples/empty/doc/` host glue; generated initializer
+  template; corresponding minimal, repository-doc and LED hosts
+- sync: generate a scratch reference with `generateUpstreamScaffold()`, reconcile
+  local additions, then run `pnpm sync:template`, `pnpm check:upstream-scaffold`
+  and `pnpm check:template`
+- notes: retain the eleven default features, explicit role of the host-owned
+  docs route, `DocHistoryBoundary`, circuit stylesheet after feature CSS,
+  the six direct circuit MDX bindings, and the islands import and seed.
+  Keep Graphite, host navigation, source and history exclusions, and strict links.
+  The host TypeScript ^7.0.2 pin stays separate from the monorepo's TypeScript 5.9.
+  Preserve Node 24, pnpm 11.5.2, `allowBuilds: esbuild: true` and the generated
+  `minimumReleaseAge: 0` policy in the publishing runbook.
 
-## Impact assessment
+## Published upgrade impact
 
-- zudo-doc 10.0.0: `themePack: "default"` becomes an alias of Graphite and Classic moves to
-  `classic`; `DEFAULT_THEME_PACK_SLUG` is replaced by `CLASSIC_THEME_PACK_SLUG`. Every host
-  already selects `graphite` explicitly and no code uses the removed constant: no change.
-- zudo-doc 10.0.0: requires ZFB 6.0.1 (Rolldown bundling; removed bundler selectors must stay
-  unset — none is set here) and history-server 10. 10.0.1 fixes the theme CLI's `themePack`
-  detection; 10.0.2 widens the optional `diff` peer to `^8 || ^9` and adopts ZDTP 0.9.4.
-- history-server 9.1.4 -> 10.0.3: no package-specific changes.
-- create-zudo-doc 9.1.4 -> 10.0.3: Classic slug `classic`; generated pins zudo-doc/history
-  `^10`, ZFB `^6.0.1`, TypeScript `^7.0.2`, `diff ^8.0.4 || ^9.0.0`, ZDTP 0.9.4. TypeScript 7
-  rejects command-line files beside a `tsconfig.json` (TS5112), so the packed-consumer strict
-  registration probe passes `--ignoreConfig`.
-- ZFB 5.2.2 -> 6.0.1: Rolldown bundler; transcluded files now honour `markdown.gfm`, math, CJK
-  and hard-break settings. The hosts do not transclude; the LED
-  publication scan is the gate for rendering changes.
+- ZFB 8.1.2 (tag and gitHead `51d622e060948a7c48a1adca41a28b5153f0b1ec`)
+  replaces the global content snapshot with a context-bound content view while
+  retaining Rolldown and zudo-react. The runtime uses the matching CLI's content
+  protocol and carries the client router and island hydration. The WASM
+  artifacts were rebuilt and retain their public entry points.
+- zudo-doc 14 replaces the Claude and Codex resource generators with
+  `docSources` mounts and a source watcher. Version 15 moves route rendering to
+  `createChromeLoader`, async paths and `getDocPageStaticProps`. The route reads
+  metadata and prepares content through ZFB's request context. The published
+  zudo-doc and history-server 15.0.1 tags peel to the scaffold source revision.
+- The 15.0.1 history-server tarball diff changes its changelog and manifest,
+  including a Node 24 floor, and this project already runs Node 24.
+- create-zudo-doc 15.0.1 changes the generated route and source scaffolding.
+  This project exact-pins the compatible ZFB 8.1.2 instead of the generator's
+  8.1.0 default. The generated index route, link checker, TypeScript config, and
+  Wind CSS import chain remain aligned with upstream.
 
 Previous update (9.1.3 -> 9.1.4, Graphite adoption):
 

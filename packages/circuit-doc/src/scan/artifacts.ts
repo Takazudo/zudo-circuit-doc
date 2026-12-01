@@ -545,8 +545,10 @@ function hydrationPayloads(targets: readonly ScanTarget[]): readonly { label: st
   const payloads: { label: string; json: string }[] = [];
   for (const target of targets) {
     if (target.text === null || !target.label.endsWith(".html")) continue;
-    for (const match of target.text.matchAll(/data-props='([^']*)'/gu)) {
-      payloads.push({ label: target.label, json: decodeAttribute(match[1] as string) });
+    // ZFB's minifier leaves empty island props unquoted (data-props={}).
+    for (const match of target.text.matchAll(/\sdata-props=(?:'([^']*)'|"([^"]*)"|([^\s>]+))/gu)) {
+      const attribute = match[1] ?? match[2] ?? match[3] ?? "";
+      payloads.push({ label: target.label, json: decodeAttribute(attribute) });
     }
   }
   return payloads;

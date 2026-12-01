@@ -7,17 +7,19 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "zfb dev",
+    "dev": "run-parallel dev:zfb dev:sources",
+    "dev:zfb": "zfb dev",
+    "dev:sources": "zudo-doc sources watch",
     "build": "zfb build",
     "preview": "zfb preview",
     "check": "zfb check"
   },
   "dependencies": {
-    "@takazudo/zfb": "6.0.1",
-    "@takazudo/zfb-runtime": "6.0.1",
-    "@takazudo/zfb-md-wasm": "6.0.1",
-    "@takazudo/zudo-doc": "10.0.3",
-    "@takazudo/zudo-doc-history-server": "10.0.3",
+    "@takazudo/zfb": "8.1.2",
+    "@takazudo/zfb-runtime": "8.1.2",
+    "@takazudo/zfb-md-wasm": "8.1.2",
+    "@takazudo/zudo-doc": "15.0.1",
+    "@takazudo/zudo-doc-history-server": "15.0.1",
     "zod": "^4.3.6",
     "diff": "^8.0.4 || ^9.0.0"
   },

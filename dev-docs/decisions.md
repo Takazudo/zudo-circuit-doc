@@ -605,3 +605,26 @@ ZFB 6 renders transcluded files with the project's GFM, math, CJK and hard-break
 here do not transclude, and the frozen LED publication scan is the gate for any rendering change.
 
 No test, scanner policy, canary, frozen corpus or generated evidence is weakened.
+
+
+## ADR-028 — zudo-doc 15 document sources and ZFB 8 content view
+
+Exact development and host pins use zudo-doc/history-server/create-zudo-doc
+15.0.1 and ZFB/runtime/md-wasm 8.1.2. Runtime peers become ^15.0.1 and ^8.1.2.
+Keep the static-site architecture, Rolldown, zudo-react, Graphite, the host
+TypeScript 7 pin and the monorepo's TypeScript 5.9. See [published file and
+source provenance](../ZUDO_DEPS_PINS.md).
+
+The explicit host-owned documentation route loads chrome from the virtual
+payload and bindings using the request's content view. Async paths enumerate
+metadata, and `getDocPageStaticProps` prepares the page with its revision-bound
+reference. The route still imports the explicit history boundary and circuit
+island seed where applicable.
+
+Claude resources use the `claude-code` document source and the existing source
+roots. The `/docs/claude/` mount contains skills, instructions, commands and
+agents. Projects that deny owner-skill publication disable this source in the
+host as well as turning off generated resource links. The source watcher runs
+beside ZFB in development. LED output overrides change only the reviewed
+route destinations. Existing publication checks and immutable fixture provenance
+continue to apply.

@@ -135,13 +135,13 @@ genuine entry (with a genuine reason) in `assets.json`, not an exclusion flag.
 A custom publication matrix may DENY `record.ownerSkill` or `integration.ownerSkill` only when
 `docs.agentResources` is `false`. With agent resources enabled, the config loader rejects those
 decisions because generated output publishes the owner-skill inventory and
-`/docs/claude-skills/<owner>/` routes. Remove `claudeResources` from the doc host's `zfb.config.ts`
+`/docs/claude/skills/<owner>/` routes. Remove the `claude-code` entry from `docSources` in the doc host's `zfb.config.ts`
 as well, so the host does not publish those bundle routes independently of generated component
 pages. Remove any navigation link to those routes too; a stale `/docs/claude` link makes the doc
-host's strict link check fail after `claudeResources` is removed.
+host's strict link check fail after removing the Claude source.
 
 When owner skills are denied, generated component pages omit the **Owner skill** row and any
-`/docs/claude-skills/` link. Where an owner would otherwise be identified, the page says: “No owning
+`/docs/claude/skills/` link. Where an owner would otherwise be identified, the page says: “No owning
 bundle is identified in the published model.” The `zudo-circuit-doc scan` command treats denied
 owner names as canaries, including component bundle names found under `owner_skill` or its manifest
 alias `skill`, and the integration owner name supplied by config.

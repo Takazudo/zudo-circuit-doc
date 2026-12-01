@@ -141,13 +141,13 @@ function gitFixtureStatus() {
 
 function copyLedData(def, outDir) {
   copyTree(path.join(def.fixtureDir, "upstream"), path.join(outDir, "upstream"));
-  // zfb's `claudeResources` feature (wired by the doc/zfb.config.ts this
+  // zudo-doc's `docSources` feature (wired by the doc/zfb.config.ts this
   // harness generates, same as examples/empty) scans a fixed location,
   // `../.claude` relative to `doc/` — the "project root .claude/skills/"
   // convention a real generated project follows. The LED fixture keeps its
   // evidence nested at `upstream/.claude/skills` instead (a fixture-only
   // convenience, unrelated to this harness), so without this extra copy the
-  // generated pages' `/docs/claude-skills/<owner>/` links 404 and
+  // generated pages' `/docs/claude/skills/<owner>/` links 404 and
   // check-links fails. `evidence.bundlesRoot` stays "upstream/.claude/skills"
   // (unchanged) — this is a second, disposable copy for zfb's doc mirror
   // only, never the validator/generator's evidence source of truth.
@@ -253,7 +253,7 @@ function writePnpmWorkspaceYaml(outDir) {
  * decisions/verification pages, and `--strict-broken` (run in step 6) fails
  * on a header entry pointing at a section that does not exist.
  */
-function buildZfbConfigSource(siteName) {
+function buildZfbConfigSource(siteName, agentResources) {
   return `import { defineConfig } from "zfb/config";
 import { zudoDoc } from "@takazudo/zudo-doc/config";
 
@@ -275,14 +275,10 @@ const site = zudoDoc({
   docHistoryExclude: ["components", "components/**"],
   assetViewer: true,
   strictContentBridge: true,
-  claudeResources: { claudeDir: "../.claude", scanRoot: ".." },
+  docSources: ${agentResources ? '[{ id: "claude", preset: "claude-code", root: "../.claude", scanRoot: ".." }]' : "[]"},
   defaultLocaleOnlyPrefixes: [
     "/docs/components/",
     "/docs/claude/",
-    "/docs/claude-md/",
-    "/docs/claude-skills/",
-    "/docs/claude-agents/",
-    "/docs/claude-commands/",
   ],
   chromeBindingsModule: "./src/chrome-bindings.tsx",
   headerNav: [
@@ -292,7 +288,7 @@ const site = zudoDoc({
       categoryMatch: "components",
       children: [
         { label: "Catalog & Records", path: "/docs/components", categoryMatch: "components" },
-        { label: "Raw agent resources", path: "/docs/claude", categoryMatch: "claude", versioned: false },
+        ${agentResources ? '{ label: "Raw agent resources", path: "/docs/claude", categoryMatch: "claude", versioned: false },' : ""}
       ],
     },
   ],
@@ -506,7 +502,7 @@ export async function buildFixtureSite(options) {
     writeRootPackageJson(outDir, def, dependency);
     writeDocPackageJson(outDir, def, dependency);
     writePnpmWorkspaceYaml(outDir);
-    writeText(path.join(outDir, "doc/zfb.config.ts"), buildZfbConfigSource(def.siteName));
+    writeText(path.join(outDir, "doc/zfb.config.ts"), buildZfbConfigSource(def.siteName, resolvedConfig.docs.agentResources !== false));
     cpSync(path.join(REPO_ROOT, "examples/empty/.gitignore"), path.join(outDir, ".gitignore"));
 
     seedGoldensAndPreviews(def, outDir, resolvedConfig.docs);
