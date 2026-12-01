@@ -151,11 +151,15 @@ function copyLedData(def, outDir) {
   // check-links fails. `evidence.bundlesRoot` stays "upstream/.claude/skills"
   // (unchanged) — this is a second, disposable copy for zfb's doc mirror
   // only, never the validator/generator's evidence source of truth.
-  // The new skill renderer walks nested Markdown. Keep the previously
-  // unpublished audit reports out of this mirror and in the frozen corpus.
+  // The new skill renderer walks nested Markdown. Keep internal audit
+  // reports and the unfilled skill template in the frozen corpus only.
   const sourceRoot = path.join(outDir, "upstream/.claude");
+  const internalPaths = new Set([
+    path.join("skills", "component-spec-audit", "review-artifacts"),
+    path.join("skills", "component-spec-audit", "assets", "component-skill-template"),
+  ]);
   copyTree(sourceRoot, path.join(outDir, ".claude"), {
-    filter: (source) => path.relative(sourceRoot, source) !== path.join("skills", "component-spec-audit", "review-artifacts"),
+    filter: (source) => !internalPaths.has(path.relative(sourceRoot, source)),
   });
   const circuitSrc = path.join(def.fixtureDir, "circuit");
   const circuitDest = path.join(outDir, "circuit");

@@ -12,8 +12,9 @@ The other two pages and all authored content, input evidence, assets and
 selection fixtures keep their existing bytes. Review any future expected
 difference in the PR that introduces it and record its exact scope here.
 
-The LED site's disposable Claude source mirror omits the previously unpublished
-`component-spec-audit/review-artifacts/` directory. The zudo-doc 15 skill
-renderer would otherwise publish its five Markdown reports as extra pages.
-The reports remain in the frozen corpus. The same three independent public
-routing overlaps remain covered by the existing SITE policy.
+The LED site's disposable Claude source mirror omits two previously unpublished
+directories within `component-spec-audit/`: `review-artifacts/` and
+`assets/component-skill-template/`. The zudo-doc 15 skill renderer would
+otherwise publish five audit reports and a template that links to a nonexistent
+example record. Both directories remain in the frozen corpus. The same three
+independent public routing overlaps remain covered by the existing SITE policy.
