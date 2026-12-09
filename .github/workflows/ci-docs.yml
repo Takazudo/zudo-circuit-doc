@@ -48,3 +48,11 @@ jobs:
 
       - name: Build doc site
         run: pnpm doc:build
+
+      - name: Install pinned deployment tools
+        run: pnpm --dir tools/deploy install --frozen-lockfile
+
+      - name: Verify Cloudflare CLI asset parity without credentials
+        run: |
+          node tools/deploy/cf-doc.mjs deploy ./dist --dry-run --no-provision
+          node tools/deploy/verify-doc-assets.mjs
