@@ -16,10 +16,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Keep in sync with the local dry-run command in dev-docs/site-deploy.md.
-  WRANGLER_VERSION: "4.85.0"
-
 jobs:
   build-doc:
     name: Build Documentation Site
@@ -70,8 +66,16 @@ jobs:
       - name: Extract doc build output
         run: mkdir -p doc/dist && tar -xf "$RUNNER_TEMP/doc-dist.tar" -C doc/dist
 
+      - name: Setup pinned deployment tools
+        uses: ./.github/actions/setup-deploy
+
+      - name: Validate documentation deployment without credentials
+        run: |
+          node tools/deploy/cf-doc.mjs deploy ./dist --dry-run --no-provision
+          node tools/deploy/verify-doc-assets.mjs
+
       - name: Deploy to Cloudflare Workers
-        run: npx wrangler@${{ env.WRANGLER_VERSION }} deploy --config doc/wrangler.toml
+        run: node tools/deploy/cf-doc.mjs deploy ./dist --no-provision
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

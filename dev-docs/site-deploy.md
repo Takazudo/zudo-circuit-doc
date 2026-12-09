@@ -15,18 +15,21 @@ The repository needs these GitHub Actions secrets:
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
 
-The `zudolab.dev` zone must belong to the Cloudflare account identified by `CLOUDFLARE_ACCOUNT_ID`. The API token needs Workers Scripts: Edit and Workers Routes: Write for the `zudolab.dev` zone; Workers Routes: Write is required when Wrangler adds or updates a route or custom domain. It also needs DNS: Edit access for that zone. Wrangler uses the custom domain declaration in `doc/wrangler.toml` to provision the domain, DNS record, and TLS certificate on deployment.
+The `zudolab.dev` zone must belong to the Cloudflare account identified by `CLOUDFLARE_ACCOUNT_ID`. The API token needs Workers Scripts: Edit and Workers Routes: Write for the `zudolab.dev` zone; Workers Routes: Write is required when Wrangler adds or updates a route or custom domain. It also needs DNS: Edit access for that zone. The pinned Cloudflare CLI consumes the existing custom domain declared in `doc/cloudflare.config.ts`. The workflow uses `--no-provision` and does not change the domain or add a workers.dev preview URL.
 
 ## Validate locally
 
 After installing the repository dependencies, build and validate the deployment bundle without publishing it:
 
 ```sh
-pnpm doc:build && npx wrangler@4.85.0 deploy --dry-run --config doc/wrangler.toml
+pnpm --dir tools/deploy install --frozen-lockfile
+pnpm build && pnpm doc:build
+node tools/deploy/cf-doc.mjs deploy ./dist --dry-run --no-provision
+node tools/deploy/verify-doc-assets.mjs
 ```
 
-The Wrangler version in this command is pinned to match the production workflow. A dry run compiles and validates the site deployment without sending it to Cloudflare.
+The isolated deployment lock uses `cf` 1.0.0. The dry run builds the deployable asset bundle without publishing; the parity check compares it byte-for-byte to the existing ZFB output. This repository does not publish a PR Worker preview.
 
 ## Roll back
 
-To restore an earlier deployment, run `wrangler rollback` for the `zudo-circuit-doc` Worker in the configured Cloudflare account. You can also revert or check out the desired earlier commit and let the production workflow deploy that version again.
+For the existing rollback procedure the previous Wrangler 4.85.0 config remains at `doc/wrangler.toml`. To restore an earlier deployment, run `wrangler rollback` for the `zudo-circuit-doc` Worker in the configured Cloudflare account. You can also revert or check out the desired earlier commit and let the production workflow deploy that version again.
