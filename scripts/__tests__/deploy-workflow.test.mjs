@@ -32,7 +32,9 @@ test("deployment uses the pinned Cloudflare CLI, with validation before credenti
   const parity = "node tools/deploy/verify-doc-assets.mjs";
   const apiToken = "CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}";
   const accountId = "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}";
-  assert.equal(deploymentTools.dependencies.cf, "1.0.0");
+  assert.deepEqual(deploymentTools.dependencies, { cf: "1.0.0" });
+  const deploymentLock = readFileSync(`${repoRoot}/tools/deploy/pnpm-lock.yaml`, "utf8");
+  assert.doesNotMatch(deploymentLock, /^  wrangler@/m);
   assert.match(deploymentSetup, /pnpm --dir tools\/deploy install --frozen-lockfile/);
   assert.ok(deployJob, "expected a deploy-doc job");
   assert.match(deployJob, /uses: \.\/\.github\/actions\/setup-deploy/);
