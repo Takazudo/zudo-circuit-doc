@@ -49,7 +49,7 @@ This tool only creates new projects. There is no `update` or "adopt an existing 
 
 ## Tool requirements
 
-- Node 24 LTS (>=24 <25)
+- Node 26 LTS (>=26.15.0)
 - pnpm (via corepack; the generated project pins `packageManager`)
 - git, if `--git` is not disabled
 

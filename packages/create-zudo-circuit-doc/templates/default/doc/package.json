@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26.15.0"
   },
   "scripts": {
     "dev": "zudo-circuit-doc generate --config ../circuit.config.ts && run-parallel dev:zfb dev:history dev:circuit dev:sources",
@@ -20,11 +20,11 @@
     "dev:circuit": "zudo-circuit-doc generate --watch --config ../circuit.config.ts"
   },
   "dependencies": {
-    "@takazudo/zfb": "8.1.2",
-    "@takazudo/zfb-runtime": "8.1.2",
-    "@takazudo/zfb-md-wasm": "8.1.2",
-    "@takazudo/zudo-doc": "15.0.1",
-    "@takazudo/zudo-doc-history-server": "15.0.1",
+    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb-runtime": "10.0.1",
+    "@takazudo/zfb-md-wasm": "10.0.1",
+    "@takazudo/zudo-doc": "19.1.1",
+    "@takazudo/zudo-doc-history-server": "19.1.1",
     "@takazudo/zudo-circuit-doc": "^0.5.0",
     "zod": "^4.3.6",
     "diff": "^8.0.4 || ^9.0.0"

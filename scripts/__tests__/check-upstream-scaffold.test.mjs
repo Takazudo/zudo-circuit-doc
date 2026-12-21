@@ -55,7 +55,6 @@ describe("check-upstream-scaffold.mjs", () => {
   test("reports no drift against the committed examples/empty/doc, with notes for the files it doesn't vendor", async () => {
     const { drift, notes } = await checkUpstreamScaffold({ upstreamDir });
     assert.deepEqual(drift, []);
-    assert.equal(notes.some((n) => n.includes(".npmrc")), true);
     assert.equal(notes.some((n) => n.includes("pnpm-workspace.yaml")), true);
   });
 

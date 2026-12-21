@@ -18,7 +18,7 @@
  *               and are not part of any escaping table).
  */
 
-import { toMarkdown } from "mdast-util-to-markdown";
+import { toMarkdown, type Options } from "mdast-util-to-markdown";
 import { mdxToMarkdown } from "mdast-util-mdx";
 import { gfmTableToMarkdown } from "mdast-util-gfm-table";
 import type { Nodes, PhrasingContent, RootContent } from "mdast";
@@ -340,7 +340,10 @@ const PROJECT_UNSAFE = [
 export function serializeBody(children: readonly RootContent[]): string {
   const tree: Nodes = { type: "root", children: [...children] };
   return toMarkdown(tree, {
-    extensions: [mdxToMarkdown(), gfmTableToMarkdown()],
+    // mdast-util-mdx currently resolves mdast-util-to-markdown 2.2.6 through
+    // zudo-doc 19, while this serializer stays on 2.1.2 so LED goldens keep
+    // their escaped underscores. The runtime extension objects are compatible.
+    extensions: [mdxToMarkdown(), gfmTableToMarkdown()] as Options["extensions"],
     unsafe: PROJECT_UNSAFE,
     bullet: "-",
     emphasis: "_",

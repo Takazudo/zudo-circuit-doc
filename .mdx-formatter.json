@@ -1,0 +1,13 @@
+{
+  "exclude": [
+    "fixtures/led/upstream/**",
+    "fixtures/led/expected/**",
+    "**/doc/src/content/docs/components/**",
+    "_temp-resource/**",
+    "packages/circuit-doc/CHANGELOG.md",
+    "packages/create-zudo-circuit-doc/CHANGELOG.md",
+    "**/node_modules/**",
+    "**/dist/**",
+    "packages/circuit-doc/lib/**"
+  ]
+}

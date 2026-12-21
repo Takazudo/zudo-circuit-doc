@@ -55,7 +55,7 @@ the vendored scaffold:
 
 ```md
 ## create-zudo-doc
-- pinned: <commit> (v10.0.3)
+- pinned: <commit> (v19.1.1)
 - files: doc/pages/docs/[[...slug]].tsx, doc/pages/index.tsx, doc/tsconfig.json,
   doc/src/styles/global.css, doc/scripts/check-links.js
 - notes: doc/pages/docs/[[...slug]].tsx carries one added import beyond the upstream stub;
@@ -70,6 +70,27 @@ To refresh a project's scaffold by hand after a new `create-zudo-doc` release:
 3. Re-apply the project-specific lines `ZUDO_DEPS_PINS.md`'s notes call out (they are not part of
    the upstream scaffold, and a plain re-copy would silently drop them).
 4. Update `ZUDO_DEPS_PINS.md`'s `pinned:`/`updated:` fields.
+
+## Migrating the host to zudo-doc 19 and ZFB 10
+
+Runtime **0.6** moves to zudo-doc/history-server/create-zudo-doc **19.1.1** and
+ZFB/runtime/md-wasm **10.0.1**. Its peer floors are `@takazudo/zudo-doc ^19.1.1` and
+`@takazudo/zfb ^10.0.1`, so a host still on zudo-doc 15 does not satisfy them. A caret on
+runtime `^0.5.0` does not opt into 0.6. Keep runtime 0.5 with the 15.0.1 / 8.1.2 family until
+you migrate the host deliberately.
+
+1. Install Node 26 LTS (`>=26.15.0`). zudo-doc 16 and later no longer support Node 24.
+2. In `doc/package.json`, update the exact pins for zudo-doc, history-server and all three ZFB
+   packages together, then raise the runtime range in both the root and `doc/package.json`.
+   History-server 19 is required: zudo-doc 19 peers on `^19.0.0`.
+3. Start from the published create-zudo-doc 19.1.1 route stub. Keep your circuit island seed,
+   explicit history boundary, virtual chrome bindings and all six MDX registrations.
+4. ZFB 10 writes static output under decoded UTF-8 paths. Rebuild after upgrading, and drop
+   host rules that rewrote requests to encoded on-disk names.
+5. create-zudo-doc 19 no longer emits `.npmrc`. Keep pnpm settings in `pnpm-workspace.yaml`.
+   The generated host still pins TypeScript `^7.0.2` and `@types/node` `^22.0.0`.
+6. Run the host build, strict link check and artifact scan. Exercise search, history, client
+   navigation, and source edits in the dev server.
 
 ## Migrating the host to zudo-doc 15 and ZFB 8
 
@@ -194,6 +215,7 @@ A new top-level section (a sibling of `project/`, `architecture/`, `research/`, 
    `categoryMatch` is how zudo-doc decides which sidebar to render for a given page — a section
    with no matching `categoryMatch` gets an empty sidebar, silently, with no build error. Copy an
    existing entry's shape rather than writing one from scratch:
+
    ```ts
    { label: "My Section", path: "/docs/my-section", categoryMatch: "my-section" }
    ```
@@ -203,6 +225,7 @@ A new top-level section (a sibling of `project/`, `architecture/`, `research/`, 
    a 7th top-level entry means either removing one, or nesting the new section as a `children` entry
    under an existing one (see `headerNav[].children` — the scaffold's own Components entry nests
    "Catalog & Records" and "Raw agent resources" this way):
+
    ```ts
    {
      label: "Components",
