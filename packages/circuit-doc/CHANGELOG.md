@@ -4,6 +4,27 @@ All notable changes to `@takazudo/zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.6.0] - 2026-12-21
+
+This release updates the host architecture in [#190](https://github.com/Takazudo/zudo-circuit-doc/pull/190).
+Follow the host migration guide
+when upgrading an existing project.
+
+## Breaking changes
+
+- Require Node `>=26.15.0`, zudo-doc `^19.1.1`, and ZFB `^10.0.1`. Upgrade the
+  matching history server, ZFB runtime, and Markdown WASM package together.
+- A host still on zudo-doc 15 does not satisfy the new peer floors. Keep
+  runtime 0.5 with the 15.0.1 / 8.1.2 family until the host is migrated.
+
+## Fixes
+
+- Drive the zudo-doc 19 appearance dialog in the browser smoke check.
+- Attribute Three.js 0.187 OrbitControls document listeners in the delayed
+  model-load cleanup check.
+- Unmount enlarged preview media when a later dialog close skips the `close`
+  event after Escape ([#192](https://github.com/Takazudo/zudo-circuit-doc/pull/192)).
+
 ## [0.5.0] - 2026-12-01
 
 This release updates the host architecture in [#183](https://github.com/Takazudo/zudo-circuit-doc/pull/183).

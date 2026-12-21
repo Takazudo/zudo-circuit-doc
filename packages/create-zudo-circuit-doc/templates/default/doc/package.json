@@ -25,7 +25,7 @@
     "@takazudo/zfb-md-wasm": "10.0.1",
     "@takazudo/zudo-doc": "19.1.1",
     "@takazudo/zudo-doc-history-server": "19.1.1",
-    "@takazudo/zudo-circuit-doc": "^0.5.0",
+    "@takazudo/zudo-circuit-doc": "^0.6.0",
     "zod": "^4.3.6",
     "diff": "^8.0.4 || ^9.0.0"
   },
