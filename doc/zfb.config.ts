@@ -6,6 +6,19 @@ export default defineConfig(
     siteName: "zudo-circuit-doc",
     siteUrl: "https://zudo-circuit-doc.zudolab.dev",
     sitemap: true,
+    favicon: {
+      svg: "/favicon.svg",
+      ico: "/favicon.ico",
+      png32: "/favicon-32x32.png",
+      png16: "/favicon-16x16.png",
+    },
+    metaTags: {
+      description: true,
+      keywords: false,
+      ogImage: "/img/social-card.png",
+      ogSiteName: true,
+      twitterCard: "summary_large_image",
+    },
     // Graphite is zudo-doc's default look; the allowlist keeps the other packs out of the build.
     themePack: "graphite",
     themePacks: ["graphite"],
