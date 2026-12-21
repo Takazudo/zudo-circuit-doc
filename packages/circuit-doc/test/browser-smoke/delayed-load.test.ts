@@ -111,3 +111,18 @@ test("document-lifetime shell controls are excluded without hiding canvas-root c
   assert.equal(probe.listeners.length, 1, "an unrelated later registration cannot inherit a canvas lookup");
   assert.equal(probe.listeners[0]?.active, true, "an unremoved viewer control remains a detected leak");
 });
+
+test("three 0.187 document controls are attributed from the canvas listener that precedes them", async (t) => {
+  const { window, document, canvas } = installProbe();
+  t.after(() => window.__zcdLoadProbe.restore());
+  const probe = window.__zcdLoadProbe;
+  const control = () => {};
+  canvas.addEventListener("wheel", control, { passive: false });
+  document.addEventListener("keydown", control, { capture: true, passive: true });
+  assert.equal(probe.listeners.some((entry) => entry.target === document && entry.active), true, "ownerDocument keydown after a canvas listener is a viewer control");
+  document.removeEventListener("keydown", control, { capture: true });
+  assert.equal(probe.listeners.find((entry) => entry.target === document)?.active, false);
+  await Promise.resolve();
+  document.addEventListener("keydown", () => {}, true);
+  assert.equal(probe.listeners.filter((entry) => entry.target === document).length, 1, "a later shell keydown is not attributed to the canvas");
+});

@@ -1,4 +1,4 @@
-/** Published zudo-doc 6 shell controls; selectors are its stable data hooks. */
+/** Published zudo-doc shell controls; selectors are its stable data hooks. */
 
 import { assertEqual } from "../assertions.ts";
 import { evaluate, waitFor, type CdpClient } from "../cdp.ts";
@@ -89,29 +89,34 @@ async function checkSearchDialog(cdp: CdpClient, recordPath: string, identity: s
 }
 
 async function checkAppearanceMenu(cdp: CdpClient): Promise<void> {
+  // zudo-doc 19 opens appearance as a modal dialog with a color-scheme
+  // radiogroup. Choosing a preference applies it and leaves the dialog open.
   const trigger = "header [data-header-right] [data-zd-theme-menu] > button";
+  const dialog = "header [data-header-right] [data-zd-theme-menu] dialog[data-zd-appearance]";
+  const radios = `${dialog} [role="radiogroup"] [role="radio"]`;
   let lightColors: unknown;
+  await waitFor(cdp, `document.querySelector('${trigger}') && !document.querySelector('${trigger}').hasAttribute('data-zd-pending')`);
   for (const preference of ["light", "dark", "system"]) {
-    await evaluate(cdp, `document.querySelector('${trigger}').click()`);
+    if (!(await evaluate(cdp, `document.querySelector('${dialog}')?.open === true`))) {
+      await evaluate(cdp, `document.querySelector('${trigger}').click()`);
+    }
     await waitFor(cdp, `document.querySelector('${trigger}')?.getAttribute('aria-expanded') === 'true'`);
-    await waitFor(cdp, `document.querySelector('header [data-header-right] [data-zd-theme-menu] [role="menu"]')?.contains(document.activeElement)`);
-    assertEqual(await evaluate(cdp, `document.querySelectorAll('header [data-header-right] [data-zd-theme-menu] [role="menuitemradio"]').length`), 3, "native appearance menu offers light, dark and system");
+    await waitFor(cdp, `document.querySelector('${dialog}')?.open === true`);
+    await waitFor(cdp, `document.querySelector('${dialog}')?.contains(document.activeElement)`);
+    assertEqual(await evaluate(cdp, `document.querySelectorAll('${radios}').length`), 3, "native appearance dialog offers light, dark and system");
     await evaluate(cdp, `(() => {
-      const item = [...document.querySelectorAll('header [data-header-right] [data-zd-theme-menu] [role="menuitemradio"]')].find((button) => button.textContent.trim().toLowerCase().startsWith(${JSON.stringify(preference)}));
+      const item = [...document.querySelectorAll('${radios}')].find((button) => button.textContent.trim().toLowerCase().startsWith(${JSON.stringify(preference)}));
       if (!item) throw new Error('native appearance preference is missing'); item.click();
     })()`);
-    await waitFor(cdp, `document.querySelector('${trigger}')?.getAttribute('aria-expanded') === 'false'`);
+    await waitFor(cdp, `[...document.querySelectorAll('${radios}')].some((button) => button.getAttribute('aria-checked') === 'true' && button.textContent.trim().toLowerCase().startsWith(${JSON.stringify(preference)}))`);
     await waitFor(cdp, `document.documentElement.dataset.theme === ${JSON.stringify(preference === "system" ? "light" : preference)}`);
     const colors = await evaluate(cdp, `getComputedStyle(document.body).color + '|' + getComputedStyle(document.body).backgroundColor`);
     if (preference === "light") lightColors = colors;
     if (preference === "dark") assertEqual(colors !== lightColors, true, "native appearance preference changes computed colors");
   }
-  await evaluate(cdp, `document.querySelector('${trigger}').click()`);
-  await waitFor(cdp, `document.querySelector('${trigger}')?.getAttribute('aria-expanded') === 'true'`);
-  await waitFor(cdp, `document.querySelector('header [data-header-right] [data-zd-theme-menu] [role="menu"]')?.contains(document.activeElement)`);
   await pressKey(cdp, "Escape", "Escape", 27);
+  await waitFor(cdp, `!document.querySelector('${dialog}')?.open`);
   await waitFor(cdp, `document.querySelector('${trigger}')?.getAttribute('aria-expanded') === 'false'`);
-  await waitFor(cdp, `document.activeElement === document.querySelector('${trigger}')`);
 }
 
 /** Call at a desktop viewport with the system appearance emulated as light. */

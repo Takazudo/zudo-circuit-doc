@@ -48,22 +48,25 @@ export const MODEL_LOAD_PROBE = String.raw`(() => {
       delete window.__zcdLoadProbe;
     },
   };
-  // Three's pinned OrbitControls obtains its canvas root immediately before
-  // registering document controls. Attribute that registration to the canvas,
-  // rather than counting document-lifetime shell handlers (e.g. sidebar scroll
-  // preservation) as viewer leaks when this probe runs before shell startup.
+  // Three 0.185 OrbitControls called canvas.getRootNode() immediately before
+  // registering document controls. Three 0.187 registers that capturing
+  // keydown listener on canvas.ownerDocument right after the canvas listeners.
+  // Attribute either registration to the canvas, rather than counting
+  // document-lifetime shell handlers as viewer leaks.
+  const rememberCanvasRoot = (canvas) => {
+    const lookup = canvasRootLookup = { root: nativeGetRootNode.call(canvas) };
+    queueMicrotask(() => { if (canvasRootLookup === lookup) canvasRootLookup = undefined; });
+  };
   Node.prototype.getRootNode = function(...args) {
     const root = nativeGetRootNode.apply(this, args);
-    if (this instanceof Element && this.matches('canvas')) {
-      const lookup = canvasRootLookup = { root };
-      queueMicrotask(() => { if (canvasRootLookup === lookup) canvasRootLookup = undefined; });
-    }
+    if (this instanceof Element && this.matches('canvas')) rememberCanvasRoot(this);
     return root;
   };
   EventTarget.prototype.addEventListener = function(type, listener, options) {
     const viewerTarget = this instanceof Element && (
       this.matches('canvas, [data-model-viewer-viewport]')
     );
+    if (this instanceof Element && this.matches('canvas')) rememberCanvasRoot(this);
     // OrbitControls also installs a capturing keydown listener on the canvas's
     // original document. Track its removal even if the canvas becomes detached.
     const documentTarget = this === document && canvasRootLookup?.root === this && type === 'keydown' && capture(options);

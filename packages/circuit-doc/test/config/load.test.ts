@@ -177,20 +177,20 @@ describe("error-hint mapping", () => {
 
 describe("Node version gate", () => {
   test("unsupported Node lines and prereleases get a targeted error naming the range", () => {
-    assert.equal(MIN_NODE_VERSION, "24.0.0");
-    for (const version of ["22.18.0", "23.6.0", "25.0.0", "v25.0.0-pre", "24.0.0-rc.1", "20.19.0", "v18.0.0"]) {
+    assert.equal(MIN_NODE_VERSION, "26.15.0");
+    for (const version of ["22.18.0", "24.13.1", "25.0.0", "26.14.0", "v26.15.0-pre", "26.15.0-rc.1", "27.0.0", "v18.0.0"]) {
       assert.throws(
         () => assertSupportedNodeVersion(version),
         (error: unknown) =>
           error instanceof ConfigError &&
           error.code === "NODE_VERSION_UNSUPPORTED" &&
-          error.message.includes(">=24 <25"),
+          error.message.includes(">=26.15.0 <27"),
       );
     }
   });
 
-  test("stable Node 24 releases pass", () => {
-    for (const version of ["24.0.0", "24.13.1", "v24.19.0", "24.19.0+build.1"]) {
+  test("stable Node 26.15+ releases pass", () => {
+    for (const version of ["26.15.0", "26.15.1", "v26.16.0", "26.15.0+build.1"]) {
       assert.doesNotThrow(() => assertSupportedNodeVersion(version), version);
     }
     assert.doesNotThrow(() => assertSupportedNodeVersion());

@@ -20,10 +20,11 @@ This repo is built by parallel `/x-wt-teams` sub-issues, each of which lists the
 
 ## Commands
 
-- `corepack pnpm install` — install dependencies (pnpm version comes from `packageManager`)
+- `corepack pnpm install` — install dependencies (pnpm version comes from `packageManager`; Node and pnpm versions also live in `mise.toml`)
 - `pnpm build` — build every package under `packages/*`
 - `pnpm typecheck` — typecheck every package under `packages/*`
 - `pnpm test` — run the TypeScript and Python test suites (`test:ts` + `test:python`)
+- `pnpm format:md` / `pnpm check:md` — format or check `.md`/`.mdx` with `@takazudo/mdx-formatter`
 - `pnpm doc:build` — build this repo's own documentation site (`doc/`)
 
 Later sub-issues add scripts for the LED fixture, template sync, packed-consumer verification and acceptance scenarios — see the root `package.json` `scripts` table, which is pre-created in full even before every target file exists.
@@ -65,13 +66,14 @@ The dependency versions below are exact-pinned across the whole repo — do not 
 
 | Package | Version |
 | --- | --- |
-| `@takazudo/zudo-doc`, `@takazudo/zudo-doc-history-server`, `create-zudo-doc` | 15.0.1 |
-| `@takazudo/zfb`, `@takazudo/zfb-runtime`, `@takazudo/zfb-md-wasm` | 8.1.2 |
+| `@takazudo/zudo-doc`, `@takazudo/zudo-doc-history-server`, `create-zudo-doc` | 19.1.1 |
+| `@takazudo/zfb`, `@takazudo/zfb-runtime`, `@takazudo/zfb-md-wasm` | 10.0.1 |
+| `@takazudo/mdx-formatter` | 1.3.2 |
 | pnpm (`packageManager`, via corepack) | 11.5.2 |
-| Node | >=24 <25 (24 LTS) |
+| Node | >=26.15.0 (26 LTS) |
 | Python | >=3.10 (stdlib only) |
 
-**Integration gates:** upgrades must pass strict packed MDX registration, unchanged LED publication scans and browser verification. Issue #155 / PR #156 merged the earlier 6.2.0 / 4.5.0 migration and PR #157 moved to 7.0.0 / 4.5.2 and PR #158 to 8.0.0 / 5.0.1 and PR #161 to 9.1.0 / 5.1.5; 9.1.3 / 5.2.2 shipped in runtime 0.3.0 and 9.1.4 / 5.2.2 followed; 10.0.3 / 6.0.1 shipped in runtime 0.4.0; the current family is 15.0.1 / 8.1.2 on Node 24 LTS (doc hosts pin TypeScript 7 as create-zudo-doc 15 generates; the monorepo toolchain stays on TypeScript 5.9), with every host on zudo-doc's default Graphite look (`themePack: "graphite"`). Publication remains separate. See ADR-021 through ADR-028 and `ZUDO_DEPS_PINS.md`.
+**Integration gates:** upgrades must pass strict packed MDX registration, unchanged LED publication scans and browser verification. Issue #155 / PR #156 merged the earlier 6.2.0 / 4.5.0 migration and PR #157 moved to 7.0.0 / 4.5.2 and PR #158 to 8.0.0 / 5.0.1 and PR #161 to 9.1.0 / 5.1.5; 9.1.3 / 5.2.2 shipped in runtime 0.3.0 and 9.1.4 / 5.2.2 followed; 10.0.3 / 6.0.1 shipped in runtime 0.4.0; 15.0.1 / 8.1.2 shipped in runtime 0.5.0; the current family is 19.1.1 / 10.0.1 on Node 26 LTS (doc hosts pin TypeScript 7 as create-zudo-doc 19 generates; the monorepo toolchain uses TypeScript 7.1.2), with every host on zudo-doc's default Graphite look (`themePack: "graphite"`). Publication remains separate. See ADR-021 through ADR-029 and `ZUDO_DEPS_PINS.md`.
 
 ## Node type stripping
 

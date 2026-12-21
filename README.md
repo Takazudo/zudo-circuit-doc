@@ -21,7 +21,7 @@ regenerate the site. The generated site runs on [zudo-doc](https://github.com/zu
 
 ## Quick start
 
-You need Node.js 24 LTS, pnpm through Corepack, and Python 3.10 or newer
+You need Node.js 26 LTS (`>=26.15.0`), pnpm through Corepack, and Python 3.10 or newer
 ([requirements](https://zudo-circuit-doc.zudolab.dev/docs/getting-started/requirements/)).
 
 ```sh

@@ -119,17 +119,14 @@ const DEPENDENCY_FIELDS = [
 // generated project stands alone and needs its own. Per ADR-003 every pnpm
 // setting lives here and the template ships no .npmrc.
 //
-// create-zudo-doc 15.0.1's own scaffold also ships a .npmrc with
-// `trust-policy-exclude[]=undici-types@6.21.0`. Verified with a real `pnpm
-// install` of this exact dependency set under pnpm 11.5.2: pnpm's
-// `trustPolicy` is off by default and this template never turns it on, so
-// the exclusion has nothing to attach to and is intentionally omitted here —
-// add a `trustPolicyExclude` entry if a future template opts into
-// `trustPolicy`.
+// create-zudo-doc 19.1.1's own scaffold writes `trustPolicyExclude` for
+// `@takazudo/*` and `undici-types@6.21.0` in its generated pnpm-workspace.yaml.
+// This template keeps pnpm 11.5.2, where `trustPolicy` stays off by default
+// and this project never turns it on, so the exclusion is omitted here.
 const GENERATED_WORKSPACE_YAML = `packages: ["doc"]
 # pnpm 11 defaults minimumReleaseAge to 1440min. The exclude matcher can't
 # match a fresh install's peer-nested lockfile keys (upstream pnpm bug), the
-# same reason create-zudo-doc 15.0.1's own scaffold disables the gate
+# same reason create-zudo-doc 19.1.1's own scaffold disables the gate
 # outright instead of excluding specific packages. Revisit once that's fixed
 # and this project is ready to publish.
 minimumReleaseAge: 0

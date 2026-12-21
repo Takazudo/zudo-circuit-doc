@@ -4,7 +4,7 @@
 // dev-docs/publishing.md. Decisions live in scripts/lib/release-core.mjs;
 // this file only gathers facts (git, npm registry, GitHub REST) and acts.
 //
-// Portable by design: Node >=24, git, and network. `gh` is optional (used only
+// Portable by design: Node >=26.15.0, git, and network. `gh` is optional (used only
 // to borrow a token when GH_TOKEN/GITHUB_TOKEN is unset). No home-directory
 // paths or shell state are required.
 
@@ -440,9 +440,9 @@ async function cmdPreflight(values) {
   }
 
   checks.push(
-    check("node >=24 <25", () => {
-      const major = Number(process.versions.node.split(".")[0]);
-      if (major !== 24) throw new Error(`node ${process.versions.node}`);
+    check("node >=26.15.0 <27", () => {
+      const [major, minor] = process.versions.node.split(".").map(Number);
+      if (major !== 26 || minor < 15) throw new Error(`node ${process.versions.node}`);
       return process.versions.node;
     }),
   );

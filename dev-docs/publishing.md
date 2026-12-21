@@ -154,7 +154,7 @@ Run it with `dry_run` first and read the plan. Then run it again with the same i
 ## Release helper
 
 `scripts/release.mjs` is the single deterministic entry point for local, Cloud, and workflow
-callers. It needs Node 24, git, network access, and a GitHub credential (`GH_TOKEN` or
+callers. It needs Node 26.15.0 or newer on the 26 LTS line, git, network access, and a GitHub credential (`GH_TOKEN` or
 `GITHUB_TOKEN`, or an authenticated `gh`). It needs no home-directory files, global skills, or
 persistent shell state.
 
@@ -292,7 +292,7 @@ npm has scheduled the end of token-based direct publishing for January 2027.
 ## Cloud sessions (Claude Code and Codex)
 
 The Claude Code `/l-make-release` skill and the Codex `release` skill use this same procedure and
-helper. A Cloud task needs these things: the repository checkout, Node 24 with Corepack (pnpm 11.5.2
+helper. A Cloud task needs these things: the repository checkout, Node 26.15.0 or newer on the 26 LTS line with Corepack (pnpm 11.5.2
 from `packageManager`), Python 3.10+, and outbound HTTPS to `registry.npmjs.org`,
 `api.github.com`, and `github.com`. Behind an egress proxy, run the helper with
 `NODE_USE_ENV_PROXY=1` so Node's `fetch` uses it; `preflight` says so when it is needed.

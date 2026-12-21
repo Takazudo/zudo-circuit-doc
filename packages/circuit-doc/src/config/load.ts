@@ -9,9 +9,9 @@ import { DEFAULT_CONFIG_FILENAME, type CircuitConfig } from "./define.ts";
 import { ConfigError } from "./errors.ts";
 import { validateCircuitConfig } from "./schema.ts";
 
-/** zudo-doc 7 supports the Node 24 LTS line. */
-export const MIN_NODE_VERSION = "24.0.0";
-export const SUPPORTED_NODE_RANGE = ">=24 <25";
+/** zudo-doc 19 supports the Node 26 LTS line from 26.15.0. */
+export const MIN_NODE_VERSION = "26.15.0";
+export const SUPPORTED_NODE_RANGE = ">=26.15.0 <27";
 
 const PACKAGE_NAME = "@takazudo/zudo-circuit-doc";
 const IMPORT_TYPE_HINT =
@@ -39,7 +39,10 @@ export type LoadedCircuitConfig = {
 let freshCounter = 0;
 
 export function isSupportedNodeVersion(version: string): boolean {
-  return /^v?24\.\d+\.\d+(?:\+[^\s]+)?$/u.test(version);
+  const match = /^v?(26)\.(\d+)\.(\d+)(?:\+[^\s]+)?$/u.exec(version);
+  if (match === null) return false;
+  const minor = Number(match[2]);
+  return minor > 15 || minor === 15;
 }
 
 export function assertSupportedNodeVersion(version: string = process.versions.node): void {
@@ -47,7 +50,7 @@ export function assertSupportedNodeVersion(version: string = process.versions.no
   throw new ConfigError(
     "NODE_VERSION_UNSUPPORTED",
     [{ path: "", message: `Node ${version} is unsupported; Node ${SUPPORTED_NODE_RANGE} is required` }],
-    { hint: "use Node 24 LTS (required by zudo-doc 7)" },
+    { hint: "use Node 26 LTS (>=26.15.0, required by zudo-doc 19)" },
   );
 }
 
