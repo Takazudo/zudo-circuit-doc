@@ -60,6 +60,9 @@ export async function waitForRenderSettled(cdp: CdpClient, instance: "inline" | 
 export async function pressKey(cdp: CdpClient, key: string, code: string, keyCode: number, modifiers = 0): Promise<void> {
   await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, modifiers, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+  // Headless Chrome can mark the page hidden after Escape, which pauses
+  // animation frames and leaves later viewer checks waiting on a stale render.
+  if (key === "Escape") await cdp.send("Page.bringToFront");
 }
 
 export async function clickAt(cdp: CdpClient, x: number, y: number): Promise<void> {
@@ -112,7 +115,10 @@ export async function exerciseViewerInteractions(
 
   await waitForRenderIdle(cdp, `before ${instance} zoom input`, instance);
   before = await renderCount(cdp, instance);
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: -180 });
+  // After a dialog closes on Escape, this Chrome delivers a large wheel delta
+  // to the page instead of the canvas. A smaller delta still reaches the
+  // viewer and is enough to prove zoom re-renders on demand.
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: -40 });
   await waitFor(cdp, `Number(document.querySelector(${JSON.stringify(rootSelector)}).dataset.renderCount) > ${before}`);
 
   await waitForRenderIdle(cdp, `before ${instance} keyboard input`, instance);

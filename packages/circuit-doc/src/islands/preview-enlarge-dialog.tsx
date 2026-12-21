@@ -44,6 +44,12 @@ export function PreviewEnlargeDialog({
       aria-label={title}
       data-component-preview-dialog={variant}
       on:click={handleBackdropClick}
+      on:toggle={(event) => {
+        // Chrome can close a modal after an earlier Escape without firing
+        // `close`. `toggle` still reports the closed state, so the controlled
+        // preview unmounts and the enlarge control can open the dialog again.
+        if (event.newState === "closed" && isOpen.value) onClose();
+      }}
       on:keydown={(event) => {
         if (event.key !== "Tab") return;
         const dialog = event.currentTarget;
