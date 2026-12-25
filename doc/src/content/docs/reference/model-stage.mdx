@@ -1,0 +1,136 @@
+---
+title: 3D preview
+description: ModelStage shows a 3D model with layers, scenes, sections, measuring and backgrounds.
+sidebar_position: 7
+---
+
+`<ModelStage>` is the package's general 3D preview. It works like the viewport of a modelling
+tool: turn layers on and off, isolate a part, pull the assembly apart, cut it open, measure it,
+change what it stands on.
+
+<ModelStage src="/models/demo-module.stage.json" id="demo-module" title="Demo synth module" />
+
+It is separate from `PackageModelViewer`, which stays the small viewer on generated component
+records.
+
+## Show one model file
+
+Name a `.glb`, `.stl` or `.wrl` file under `public/`. Every top-level node becomes a layer, and
+**Explode** moves the layers apart by itself.
+
+```mdx
+<ModelStage src="/models/enclosure.glb" title="Enclosure" />
+```
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `src` | — | A model file, or a stage definition ending in `.json` |
+| `definition` | — | A stage definition written in the page, instead of `src` |
+| `title` | the definition's | Shown above the view |
+| `id` | `model-stage` | Names the view in shared links; must be unique on the page |
+| `height` | `36rem` | Any CSS length |
+| `scene` | the first scene | Scene to start in |
+| `background` | `auto` | `auto` follows the page theme; or `paper`, `white`, `slate`, `warm`, `graphite`, `blueprint`, `black`, `#rrggbb` |
+| `load` | `visible` | `click` downloads nothing until the reader asks |
+| `lang` | `en` | Language of the controls, `en` or `ja` |
+
+## Describe an assembly
+
+A stage definition is a JSON file that says which files to load and how to sort what is in them.
+URLs in it are relative to the file.
+
+```json
+{
+  "version": 1,
+  "title": "Oscillator",
+  "sources": [{ "id": "module", "url": "oscillator.glb" }],
+  "partPattern": "^([^~]+)",
+  "layers": [
+    { "id": "panel", "label": "Panel", "match": "panel*", "finish": "aluminium", "explode": [0, 0, 40] },
+    {
+      "id": "board",
+      "label": "Board",
+      "match": "board*",
+      "layers": [{ "id": "parts", "label": "Components", "match": ["U*", "R*", "C*"], "explode": [0, 0, -12] }]
+    }
+  ],
+  "filters": [{ "id": "silk", "label": "Silkscreen", "match": "*silkscreen*" }],
+  "parts": { "U1": { "label": "Quad op amp", "facts": [["Package", "SOIC-14"]], "href": "/docs/components/records/tl074/" } },
+  "scenes": [
+    { "id": "assembled", "label": "Assembled" },
+    { "id": "open", "label": "Exploded", "explode": 1 },
+    { "id": "inside", "label": "Cut open", "section": { "axis": "x", "at": 0.5 }, "view": "right" }
+  ]
+}
+```
+
+### Sources
+
+Positions are millimetres, +Y is up and +Z faces the reader. Each format starts from what its
+exporters usually write, and a source can override it.
+
+| Format | Unit | Up |
+| --- | --- | --- |
+| `glb` | `m` | `y` |
+| `stl` | `mm` | `z` |
+| `wrl` | `kicad` (0.1 inch) | `z` |
+
+A source also takes `position`, `rotation` in degrees, `scale`, `layer` (put the whole file on one
+layer), `color` for STL, and `sha256` to refuse a file that is not the reviewed one. A board
+exported from KiCad lies flat; `"rotation": [90, 0, 0]` stands it up.
+
+### Layers, filters and parts
+
+- **`match`** compares a node's name. `*` and `?` are wildcards, `/…/` is a regular expression, a
+  pattern containing `/` compares the full `source/parent/node` path, and
+  `{ "material": "copper*" }` compares the material. A rule on a group covers everything in it.
+- **Layers** nest. A mesh joins the first layer that matches, nested ones first; anything left over
+  appears under "Other", so nothing disappears silently. Each has a starting `mode` (`show`,
+  `ghost` or `hide`), a distance to travel in `explode`, a `finish`, and `uncut` to stay whole in a
+  section.
+- **Filters** cut across layers, such as the silkscreen of every board.
+- **`partPattern`** groups nodes into one selectable part: with the pattern above, `U1~body` and
+  `U1~pin3` are both `U1`. `parts` adds what the reader sees after selecting it.
+
+Built-in finishes are `metal`, `steel`, `aluminium`, `anodised-black`, `gold`, `solder`,
+`mask-green`, `mask-black`, `mask-blue`, `mask-white`, `silkscreen`, `fr4`, `plastic`,
+`plastic-black`, `rubber`, `filament` and `acrylic`. `finishes` adds or replaces them.
+
+### Scenes, views and notes
+
+A scene is a named arrangement: any of `view`, `explode`, `section`, `isolate`, `layers`,
+`shading` (`shaded`, `edges`, `technical`, `xray`), `projection`, `background`, `dimensions`,
+`notes` and `selected`. `views` adds camera directions to the standard seven, and `notes` pins
+labels to a `part` or to a point (`at`).
+
+## What a reader can do
+
+- Click a part for its size and facts, then isolate or hide it. Search finds it by name.
+- Click the view to zoom with the wheel; until then the wheel scrolls the page.
+- With the view focused: arrow keys rotate, <kbd>Shift</kbd> + arrow keys pan, <kbd>+</kbd> and
+  <kbd>-</kbd> zoom, <kbd>F</kbd> fits, <kbd>1</kbd>–<kbd>7</kbd> choose a view, <kbd>H</kbd> hides
+  and <kbd>I</kbd> isolates the selected part, and <kbd>Esc</kbd> clears.
+- **Copy link** stores the whole view, camera included, in the page URL.
+- **Measure** snaps to corners and reports the assembled distance even while exploded.
+
+Without JavaScript or WebGL the title and the model link remain.
+
+## Build your own controls
+
+`@takazudo/zudo-circuit-doc/stage` exports the stage without the panel and toolbar. `createStage`
+draws a definition and a state into an element; `setState` moves it to the next one. A source
+without a `url` takes a three.js object from `objects`, for geometry a page generates.
+
+```ts
+import { createStage, initialState, parseStageDefinition } from "@takazudo/zudo-circuit-doc/stage";
+
+const definition = parseStageDefinition(json);
+let state = initialState(definition);
+const stage = await createStage(element, { definition, state });
+
+stage.setState((state = { ...state, explode: 1 }));
+stage.goTo("front");
+```
+
+Sections paint a hatch where a solid is cut, which needs closed meshes: an open surface shows its
+inside instead.

@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "title": "Demo synth module",
+  "sources": [
+    {
+      "id": "module",
+      "url": "demo-module.glb"
+    }
+  ],
+  "partPattern": "^([^~]+)",
+  "layers": [
+    {
+      "id": "panel",
+      "label": "Panel",
+      "match": "panel",
+      "explode": [
+        0,
+        0,
+        34
+      ]
+    },
+    {
+      "id": "controls",
+      "label": "Controls",
+      "match": "controls",
+      "explode": [
+        0,
+        0,
+        14
+      ],
+      "layers": [
+        {
+          "id": "knobs",
+          "label": "Knobs",
+          "match": "/^RV\\d+~(knob|skirt|pointer)$/",
+          "explode": [
+            0,
+            0,
+            44
+          ]
+        },
+        {
+          "id": "nuts",
+          "label": "Nuts",
+          "match": "/^(RV|J)\\d+~nut$/",
+          "explode": [
+            0,
+            0,
+            31
+          ]
+        }
+      ]
+    },
+    {
+      "id": "control-board",
+      "label": "Control board",
+      "match": "control-board"
+    },
+    {
+      "id": "headers",
+      "label": "Headers",
+      "match": "headers",
+      "explode": [
+        0,
+        0,
+        -13
+      ]
+    },
+    {
+      "id": "core",
+      "label": "Core board",
+      "match": "core-board",
+      "explode": [
+        0,
+        0,
+        -28
+      ],
+      "layers": [
+        {
+          "id": "core-parts",
+          "label": "Components",
+          "match": "core-parts",
+          "explode": [
+            0,
+            0,
+            -12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "label": "Spacers and screws",
+      "match": "/^H[1-4]~/",
+      "explode": [
+        0,
+        0,
+        -13
+      ],
+      "uncut": true
+    },
+    {
+      "id": "panel-screws",
+      "label": "Panel screws",
+      "match": "/^H[5-8]~/",
+      "explode": [
+        0,
+        0,
+        56
+      ],
+      "uncut": true
+    }
+  ],
+  "filters": [
+    {
+      "id": "print",
+      "label": "Panel print",
+      "match": "panel~print~*"
+    },
+    {
+      "id": "silkscreen",
+      "label": "Silkscreen",
+      "match": "*~silkscreen~*"
+    }
+  ],
+  "parts": {
+    "RV1": {
+      "label": "Coarse tune",
+      "facts": [
+        [
+          "Type",
+          "9 mm potentiometer"
+        ],
+        [
+          "Value",
+          "100 kΩ linear"
+        ]
+      ]
+    },
+    "RV2": {
+      "label": "Fine tune",
+      "facts": [
+        [
+          "Type",
+          "9 mm potentiometer"
+        ],
+        [
+          "Value",
+          "100 kΩ linear"
+        ]
+      ]
+    },
+    "J1": {
+      "label": "1V/oct input",
+      "facts": [
+        [
+          "Type",
+          "3.5 mm mono jack"
+        ]
+      ]
+    },
+    "U1": {
+      "label": "Quad op amp",
+      "facts": [
+        [
+          "Package",
+          "SOIC-14"
+        ],
+        [
+          "Role",
+          "CV summing"
+        ]
+      ]
+    },
+    "U3": {
+      "label": "Oscillator core",
+      "facts": [
+        [
+          "Package",
+          "SOIC-16W"
+        ],
+        [
+          "Role",
+          "Sawtooth core"
+        ]
+      ]
+    },
+    "J7": {
+      "label": "Power input",
+      "facts": [
+        [
+          "Type",
+          "2 × 5 shrouded header"
+        ],
+        [
+          "Supply",
+          "±12 V"
+        ]
+      ]
+    }
+  },
+  "notes": [
+    {
+      "label": "Tuning",
+      "part": "RV1"
+    },
+    {
+      "label": "Outputs",
+      "at": [
+        0,
+        -37,
+        4
+      ]
+    },
+    {
+      "label": "Oscillator core",
+      "part": "U3"
+    },
+    {
+      "label": "Power input",
+      "part": "J7"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "assembled",
+      "label": "Assembled"
+    },
+    {
+      "id": "exploded",
+      "label": "Exploded",
+      "explode": 1,
+      "view": "iso"
+    },
+    {
+      "id": "boards",
+      "label": "Boards",
+      "layers": {
+        "panel": "ghost",
+        "controls": "ghost",
+        "panel-screws": "hide"
+      },
+      "view": "rear"
+    },
+    {
+      "id": "inside",
+      "label": "Cut open",
+      "section": {
+        "axis": "x",
+        "at": 0.76
+      },
+      "view": "cut"
+    },
+    {
+      "id": "drawing",
+      "label": "Drawing",
+      "shading": "technical",
+      "projection": "orthographic",
+      "view": "front",
+      "dimensions": true,
+      "background": "white"
+    }
+  ],
+  "views": [
+    {
+      "id": "rear",
+      "label": "Rear angle",
+      "direction": [
+        -0.7,
+        0.35,
+        -1
+      ]
+    },
+    {
+      "id": "cut",
+      "label": "Cut face",
+      "direction": [
+        1,
+        0.3,
+        0.55
+      ]
+    }
+  ]
+}

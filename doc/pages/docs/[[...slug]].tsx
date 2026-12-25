@@ -35,6 +35,7 @@ import { DocHistoryBoundary as DocHistory } from "@takazudo/zudo-doc/doc-history
 import { defineChromeBindings } from "@takazudo/zudo-doc/chrome-bindings";
 import { chromeBindings } from "virtual:zudo-doc-chrome-bindings";
 import type { DocPageBaseProps, DocRouteProps } from "@takazudo/zudo-doc/doc-page-props";
+import "../lib/_circuit-doc-islands";
 
 const payload = routeContext as unknown as RouteContextPayload;
 const { settings } = payload;

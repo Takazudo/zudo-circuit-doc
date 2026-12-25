@@ -8,6 +8,7 @@
 @import "@takazudo/zudo-doc/content.css";
 @import "@takazudo/zudo-doc/page-loading.css";
 @import "@takazudo/zudo-doc/features.css";
+@import "@takazudo/zudo-circuit-doc/styles.css";
 
 /* Override design-token custom properties from the package theme here. */
 :root {

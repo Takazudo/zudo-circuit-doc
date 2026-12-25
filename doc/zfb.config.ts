@@ -48,6 +48,7 @@ export default defineConfig(
         packageName: "create-zudo-circuit-doc",
       },
     ],
+    chromeBindingsModule: "./src/chrome-bindings.tsx",
     headerNav: [
       {
         label: "Getting Started",
