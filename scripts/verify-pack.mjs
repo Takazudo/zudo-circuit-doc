@@ -28,6 +28,10 @@
 // npm first, then verifies the packed initializer installs its template's
 // published runtime range from the registry.
 //
+// Every local consumer resolves @takazudo/zudo-model-stage, a dependency of the
+// runtime, through a pnpm override to this run's own tarball: a version under
+// preparation is not on npm. --published-runtime adds no override.
+//
 // Every scenario below prints one `PASS: <ID> ...` or `FAIL: <ID> ...` line.
 // A scenario that cannot run because a DIFFERENT sub-issue has not landed yet
 // (see the check-browser note) prints `SKIP: <ID> ...` instead of a fabricated
@@ -50,6 +54,7 @@ import {
   fail,
   freePort,
   hashTree,
+  overrideWithTarball,
   installLocalTarball,
   listFiles,
   mkdtempIn,
@@ -67,10 +72,12 @@ import {
 } from "./lib/verify-helpers.mjs";
 import { spawn } from "node:child_process";
 import { checkHostTypes } from "./lib/check-host-types.mjs";
+import { checkHydratedStage, checkStandalone, copyDemoModel, findChrome } from "./lib/verify-model-stage.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUNTIME_SELECTOR = "@takazudo/zudo-circuit-doc";
 const RUNTIME_NAME = "@takazudo/zudo-circuit-doc";
+const MODEL_STAGE_NAME = "@takazudo/zudo-model-stage";
 const INIT_SELECTOR = "create-zudo-circuit-doc";
 const REGISTRY_URL = "https://registry.npmjs.org/";
 const PUBLISHED_RUNTIME_PROBE_TIMEOUT_MS = 20_000;
@@ -329,20 +336,36 @@ async function assertIslandsUseClient(label, islandsDir, roots) {
 }
 
 async function tarballShapeChecks(root, artifacts, extraction) {
-  console.log("Building create-zudo-circuit-doc and @takazudo/zudo-circuit-doc.");
+  console.log(`Building ${MODEL_STAGE_NAME}, ${RUNTIME_SELECTOR} and ${INIT_SELECTOR}.`);
+  await runHeavy("verify-pack:build-model-stage", PNPM[0], [...PNPM.slice(1), "--filter", MODEL_STAGE_NAME, "build"], root);
   await runHeavy("verify-pack:build-runtime", PNPM[0], [...PNPM.slice(1), "--filter", RUNTIME_SELECTOR, "build"], root);
   await runHeavy("verify-pack:build-init", PNPM[0], [...PNPM.slice(1), "--filter", INIT_SELECTOR, "build"], root);
 
-  console.log(`Packing both packages -> ${artifacts}`);
+  console.log(`Packing all three packages -> ${artifacts}`);
+  const modelStageTarball = await packWorkspacePackage(MODEL_STAGE_NAME, artifacts, root);
   const runtimeTarball = await packWorkspacePackage(RUNTIME_SELECTOR, artifacts, root);
   const initTarball = await packWorkspacePackage(INIT_SELECTOR, artifacts, root);
 
+  const modelStageEntries = await tarList(modelStageTarball, root);
   const runtimeEntries = await tarList(runtimeTarball, root);
   const initEntries = await tarList(initTarball, root);
+  const modelStageExtract = await extractTarball(modelStageTarball, path.join(extraction, "model-stage"));
   const runtimeExtract = await extractTarball(runtimeTarball, path.join(extraction, "runtime"));
   const initExtract = await extractTarball(initTarball, path.join(extraction, "init"));
+  const modelStageManifest = await readJson(path.join(modelStageExtract, "package.json"));
   const runtimeManifest = await readJson(path.join(runtimeExtract, "package.json"));
   const initManifest = await readJson(path.join(initExtract, "package.json"));
+
+  await scenario("TARBALL-MODEL-STAGE-SHAPE", `${MODEL_STAGE_NAME} tarball shape`, async () => {
+    assertTarballEntries("model-stage", modelStageEntries, modelStageManifest);
+    assertExportsPresent("model-stage", modelStageManifest, modelStageExtract);
+    await assertNoTsSpecifiers("model-stage", path.join(modelStageExtract, "lib"));
+    await assertIslandsUseClient("model-stage", path.join(modelStageExtract, "lib", "islands"), ["model-stage-island.js"]);
+    for (const entry of ["standalone/model-stage.js", "standalone/model-stage.css", "standalone/THIRD-PARTY-LICENSES.txt", "CHANGELOG.md"]) {
+      assert(modelStageEntries.includes(entry), `model-stage tarball is missing ${entry}`);
+    }
+    pass("TARBALL-MODEL-STAGE-SHAPE", `${modelStageEntries.length} entries, exports resolved, no stray .ts specifiers, the island carries "use client", standalone build present`);
+  });
 
   await scenario("TARBALL-RUNTIME-SHAPE", "@takazudo/zudo-circuit-doc tarball shape", async () => {
     assertTarballEntries("runtime", runtimeEntries, runtimeManifest);
@@ -350,7 +373,6 @@ async function tarballShapeChecks(root, artifacts, extraction) {
     await assertNoTsSpecifiers("runtime", path.join(runtimeExtract, "lib"));
     await assertIslandsUseClient("runtime", path.join(runtimeExtract, "lib", "islands"), [
       "footprint-preview-island.js",
-      "model-stage-island.js",
       "package-model-viewer-island.js",
       "preview-enlarge-dialog.js",
     ]);
@@ -360,6 +382,10 @@ async function tarballShapeChecks(root, artifacts, extraction) {
       "runtime tarball is missing templates/component-skill-template",
     );
     assert(runtimeEntries.includes("CHANGELOG.md"), "runtime tarball is missing CHANGELOG.md");
+    assert(
+      runtimeManifest.dependencies?.[MODEL_STAGE_NAME] === `^${modelStageManifest.version}`,
+      `packed runtime depends on ${MODEL_STAGE_NAME} as ${JSON.stringify(runtimeManifest.dependencies?.[MODEL_STAGE_NAME])}, expected ^${modelStageManifest.version}`,
+    );
     pass("TARBALL-RUNTIME-SHAPE", `${runtimeEntries.length} entries, exports resolved, no stray .ts specifiers, islands carry "use client"`);
   });
 
@@ -376,7 +402,7 @@ async function tarballShapeChecks(root, artifacts, extraction) {
     pass("TARBALL-INIT-SHAPE", `${initEntries.length} entries, templates/default present with _gitignore`);
   });
 
-  return { runtimeTarball, initTarball, runtimeExtract, initExtract, runtimeManifest, initManifest };
+  return { modelStageTarball, modelStageExtract, runtimeTarball, initTarball, runtimeExtract, initExtract, runtimeManifest, initManifest };
 }
 
 // --- consumer scaffold + install + build -----------------------------------
@@ -535,20 +561,21 @@ async function main(options) {
   const tempRoots = [artifacts, extraction, scratch];
 
   try {
-    const { runtimeTarball, initExtract, runtimeExtract } = await tarballShapeChecks(ROOT, artifacts, extraction);
+    const { modelStageTarball, modelStageExtract, runtimeTarball, initExtract, runtimeExtract } = await tarballShapeChecks(ROOT, artifacts, extraction);
     const packedTemplateDir = path.join(initExtract, "templates", "default");
     const initBin = path.join(initExtract, "bin", "create-zudo-circuit-doc.js");
     const runtimeBin = path.join(runtimeExtract, "bin", "zudo-circuit-doc.js");
 
     if (options.fixture === "minimal") {
-      await minimalFixtureFlow(ROOT, runtimeTarball, scratch);
+      await minimalFixtureFlow(ROOT, { runtimeTarball, modelStageTarball, modelStageExtract }, scratch);
     } else if (options.fixture === "led") {
       const ledOutDir = path.join(scratch, "led-fixture-site");
-      await ledFixtureFlow(ROOT, runtimeTarball, scratch, ledOutDir);
+      await ledFixtureFlow(ROOT, { runtimeTarball, modelStageTarball }, scratch, ledOutDir);
     } else {
       await emptyFixtureFlow({
         scratch,
         initBin,
+        modelStageTarball,
         runtimeTarball,
         packedTemplateDir,
         initExtract,
@@ -579,6 +606,7 @@ async function main(options) {
 async function emptyFixtureFlow({
   scratch,
   initBin,
+  modelStageTarball,
   runtimeTarball,
   packedTemplateDir,
   initExtract,
@@ -637,6 +665,7 @@ async function emptyFixtureFlow({
       `scaffolded ${scaffoldFiles.length} files at a spaced destination with distinct name/title, no placeholder or lamp string, .gitignore proven, modes match the template, ${publishedRuntime ? `${runtimeRange} retained in both manifests` : "--runtime-spec applied to both manifests"}`,
     );
   });
+  if (!publishedRuntime) await overrideWithTarball(hostDir, MODEL_STAGE_NAME, modelStageTarball);
   if (failures > 0) fail("INIT-05 scaffold failed; the rest of the packed-consumer flow depends on it");
 
   console.log("corepack pnpm install --config.strict-dep-builds=true (CI-like strictness; this machine's user config sets strictDepBuilds:false)");
@@ -951,7 +980,7 @@ const MINIMAL_BROWSER_REPRESENTATIVES = {
  * `check:site`, `circuit:*`) is already defined in examples/minimal's own
  * package.json.
  */
-async function minimalFixtureFlow(root, runtimeTarball, scratch) {
+async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, modelStageExtract }, scratch) {
   const hostDir = path.join(scratch, "minimal-consumer");
   await copyWithoutNodeModules(path.join(root, "examples/minimal"), hostDir);
   await installLocalTarball(hostDir, runtimeTarball, "package.json", RUNTIME_NAME);
@@ -965,6 +994,7 @@ async function minimalFixtureFlow(root, runtimeTarball, scratch) {
     path.join(hostDir, "pnpm-workspace.yaml"),
     'packages: ["doc"]\nminimumReleaseAge: 0\nallowBuilds:\n  esbuild: true\n',
   );
+  await overrideWithTarball(hostDir, MODEL_STAGE_NAME, modelStageTarball);
 
   console.log("corepack pnpm install --config.strict-dep-builds=true (examples/minimal, packed runtime)");
   await runHeavy("verify-pack:minimal-install", PNPM[0], [...PNPM.slice(1), "install", "--config.strict-dep-builds=true"], hostDir);
@@ -1123,6 +1153,44 @@ async function minimalFixtureFlow(root, runtimeTarball, scratch) {
       pass("CAD-DOCKER-MISSING", "footprints generate exits 4 with the targeted Docker message; footprints check passes with no Docker");
     },
   );
+
+  // Last, because it adds a page to hostDir.
+  const chromeBin = await findChrome(root);
+  await scenario("MODEL-STAGE-ISLAND", "a consumer that depends only on the runtime renders and hydrates <ModelStage>", async () => {
+    for (const relative of ["package.json", "doc/package.json"]) {
+      const manifest = await readFile(path.join(hostDir, relative), "utf8");
+      assert(!manifest.includes(MODEL_STAGE_NAME), `${relative} names ${MODEL_STAGE_NAME}; this scenario must reach it through the runtime`);
+    }
+    await copyDemoModel(root, path.join(hostDir, "doc", "public", "models"));
+    await writeFile(
+      path.join(hostDir, "doc", "src", "content", "docs", "project", "model-stage-probe.mdx"),
+      '---\ntitle: Model stage probe\ndescription: Added by verify-pack.\nsidebar_position: 99\n---\n\n<ModelStage src="/models/demo-module.stage.json" id="probe" />\n',
+    );
+    await runHeavy("verify-pack:model-stage-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    const distDir = path.join(hostDir, "doc", "dist");
+    const html = await readFile(path.join(distDir, "docs", "project", "model-stage-probe", "index.html"), "utf8");
+    assert(/data-zfb-island=(?:"ModelStageIsland"|ModelStageIsland)(?:\s|>)/u.test(html), "the built page has no ModelStageIsland marker");
+    const figure = (html.match(/<figure\b[^>]*>/gu) ?? []).find((tag) => /\sclass="?zcd-stage["\s>]/u.test(tag));
+    assert(figure !== undefined, "the built page has no server-rendered viewer shell");
+    assert(/\sid="?probe["\s>]/u.test(figure), `the viewer shell did not receive its id prop: ${figure}`);
+    if (chromeBin === null && !process.env.CI) {
+      skip("MODEL-STAGE-ISLAND", "server-rendered, but hydration was not run: Chrome not found");
+      return;
+    }
+    assert(chromeBin !== null, "Chrome not found");
+    await checkHydratedStage({ root, chromeBin, distDir, pathname: "/docs/project/model-stage-probe/" });
+    pass("MODEL-STAGE-ISLAND", "server-rendered through ./mdx-extras, hydrated through ./islands, styled through styles.css, model drawn, no console errors");
+  });
+  await scenario("MODEL-STAGE-STANDALONE", "the packed standalone files work on a plain HTML page", async () => {
+    if (chromeBin === null && !process.env.CI) {
+      skip("MODEL-STAGE-STANDALONE", "not run: Chrome not found");
+      return;
+    }
+    assert(chromeBin !== null, "Chrome not found");
+    const siteDir = path.join(scratch, "plain-html");
+    await checkStandalone({ root, chromeBin, standaloneDir: path.join(modelStageExtract, "standalone"), siteDir });
+    pass("MODEL-STAGE-STANDALONE", "two viewers at once, dispose() empties the element and drops its WebGL context, mounting again works, no console errors");
+  });
 }
 
 // --- "led" fixture (#31): the 35-record LED corpus in tarball mode ---------
@@ -1130,7 +1198,7 @@ async function minimalFixtureFlow(root, runtimeTarball, scratch) {
 /**
  * Drives `scripts/build-fixture-site.mjs --fixture led` (#23) with
  * `--tarballs`, pointing it at THIS run's already-packed
- * `@takazudo/zudo-circuit-doc` tarball instead of packing a second one —
+ * runtime and model-stage tarballs instead of packing them again —
  * the `--tarballs` mode #23 reserved for #31 (`findPrebuiltTarball` in
  * `scripts/lib/fixture-site.mjs`). That harness already asserts zero
  * generate/models drift against the pinned goldens and runs check:site
@@ -1139,10 +1207,10 @@ async function minimalFixtureFlow(root, runtimeTarball, scratch) {
  * check-browser pass on top, the same way `.github/workflows/ci-browser.yml`
  * drives it against the (non-tarball) fixture site build.
  */
-async function ledFixtureFlow(root, runtimeTarball, scratch, ledOutDir) {
+async function ledFixtureFlow(root, { runtimeTarball, modelStageTarball }, scratch, ledOutDir) {
   const tarballsDir = path.join(scratch, "led-tarballs");
   await mkdir(tarballsDir, { recursive: true });
-  await cp(runtimeTarball, path.join(tarballsDir, path.basename(runtimeTarball)));
+  for (const tarball of [runtimeTarball, modelStageTarball]) await cp(tarball, path.join(tarballsDir, path.basename(tarball)));
 
   await scenario(
     "LED-SITE-BUILD",

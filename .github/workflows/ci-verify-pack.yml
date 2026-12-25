@@ -5,7 +5,7 @@
 # and on push to `main`.
 #
 # One job, matrixed over `fixture: [empty, minimal, led]`. Every leg builds
-# and packs both packages, then proves the packed tarballs work from a
+# and packs all three packages, then proves the packed tarballs work from a
 # consumer OUTSIDE this checkout (a fresh mkdtemp directory, no workspace
 # link back to this repo): `pnpm verify:pack --fixture <fixture>` drives the
 # whole flow — see scripts/verify-pack.mjs for the per-fixture scenario list.

@@ -28,8 +28,9 @@ Options:
   --out <dir>         Build in this directory instead of a temp dir (must not exist or be empty).
   --mode <mode>       "pack" (default, a packed tarball) or "file-dir" (the built package
                        directory, injected by pnpm so peers resolve from the consumer).
-  --tarballs <dir>    Reuse a prebuilt @takazudo/zudo-circuit-doc tarball from this directory
-                       instead of packing one (#31); implies the dependency is a file: tarball.
+  --tarballs <dir>    Reuse prebuilt @takazudo/zudo-circuit-doc and @takazudo/zudo-model-stage
+                       tarballs from this directory instead of packing them (#31); implies the
+                       dependency is a file: tarball.
   --keep              Do not remove --out (or the generated temp dir) when done.
   -h, --help          Show this help.`;
 
