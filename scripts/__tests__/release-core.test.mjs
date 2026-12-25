@@ -4,14 +4,19 @@ import { describe, test } from "node:test";
 import {
   ReleaseError,
   UncertainStateError,
+  PACKAGES,
+  PACKAGE_NAMES,
   admitRelease,
   changelogToReleaseNotes,
+  classifyMissingPackage,
   classifyRegistryResponse,
   evaluateCiRuns,
   evaluatePublication,
   findStoredNpmCredentials,
   inspectPackedManifest,
   integrityToSha512Hex,
+  needsPackageLookup,
+  packageConfig,
   parseReleaseTag,
   peelRemoteTag,
   makeLatestFor,
@@ -44,8 +49,21 @@ describe("tag namespaces", () => {
   test("map each tag to exactly one package", () => {
     assert.deepEqual(parseReleaseTag("v1.2.3"), { packageName: "runtime", version: "1.2.3" });
     assert.deepEqual(parseReleaseTag("create-zudo-circuit-doc-v0.2.1"), { packageName: "initializer", version: "0.2.1" });
+    assert.deepEqual(parseReleaseTag("zudo-model-stage-v0.1.0"), { packageName: "model-stage", version: "0.1.0" });
+    assert.equal(parseReleaseTag("zudo-circuit-doc-v0.1.0"), null);
     assert.equal(parseReleaseTag("v1.2.3-rc.1"), null);
     assert.equal(parseReleaseTag("main"), null);
+  });
+
+  test("no tag matches two namespaces, and packages are listed in release order", () => {
+    assert.deepEqual(PACKAGE_NAMES, ["model-stage", "runtime", "initializer"]);
+    for (const name of PACKAGE_NAMES) {
+      const tag = PACKAGES[name].tag("1.2.3");
+      assert.deepEqual(PACKAGE_NAMES.filter((other) => PACKAGES[other].tagPattern.test(tag)), [name]);
+      assert.equal(packageConfig(PACKAGES[name].selector).packageName, name);
+      assert.equal(packageConfig(name).packageName, name);
+    }
+    assert.throws(() => packageConfig("root"), /expected model-stage, runtime or initializer/u);
   });
 
   test("ls-remote parsing uses exact ref names and peels annotated tags", () => {
@@ -126,6 +144,20 @@ describe("release admission", () => {
     assert.equal(admitRelease(admitInput({ registry: { state: "present" } })).mode, "finalize");
   });
 
+  test("a runtime publish or dry run needs its model-stage dependency released; finalize does not", () => {
+    const modelStageGate = { ok: false, problems: ["model-stage 0.1.0 is not on npm yet"] };
+    assert.throws(() => admitRelease(admitInput({ modelStageGate })), /Model-stage gate: model-stage 0\.1\.0 is not on npm yet/u);
+    assert.throws(() => admitRelease(admitInput({ modelStageGate, dryRun: true })), /Model-stage gate/u);
+    assert.equal(admitRelease(admitInput({ modelStageGate, registry: { state: "present" } })).mode, "finalize");
+    assert.equal(admitRelease(admitInput({ modelStageGate: { ok: true, problems: [] } })).mode, "publish");
+  });
+
+  test("a package npm has never seen cannot be published by OIDC, but can be rehearsed", () => {
+    const registry = { state: "absent", packageExists: false };
+    assert.throws(() => admitRelease(admitInput({ registry })), /never been published/u);
+    assert.equal(admitRelease(admitInput({ registry, dryRun: true })).mode, "dry-run");
+  });
+
   test("registry uncertainty stops admission, even for a dry-run", () => {
     for (const dryRun of [false, true]) {
       assert.throws(
@@ -143,6 +175,18 @@ describe("registry classification", () => {
     assert.equal(classifyRegistryResponse({ status: 200, body: { name: target.selector, version: "1.2.3" } }, target).state, "present");
     assert.equal(classifyRegistryResponse({ status: 404, body: "version not found: 1.2.3" }, target).state, "absent");
     assert.equal(classifyRegistryResponse({ status: 404, body: { error: "Not found" } }, target).state, "absent");
+  });
+
+  test("an unknown package is absent only when its package document confirms it", () => {
+    const bare = { status: 404, body: "Not Found" };
+    assert.equal(classifyRegistryResponse(bare, target).state, "uncertain");
+    assert.equal(needsPackageLookup(bare), true);
+    assert.equal(needsPackageLookup({ status: 404, body: "version not found: 1.2.3" }), false);
+    assert.equal(needsPackageLookup({ status: 503, body: "Not Found" }), false);
+    assert.deepEqual(classifyMissingPackage({ status: 404, body: { error: "Not found" } }), { state: "absent", packageExists: false });
+    assert.equal(classifyMissingPackage({ status: 404, body: "Not Found" }).state, "uncertain");
+    assert.equal(classifyMissingPackage({ status: 200, body: { name: target.selector } }).state, "uncertain");
+    assert.equal(classifyMissingPackage({ error: new Error("ETIMEDOUT") }).state, "uncertain");
   });
 
   test("network errors, auth failures and odd answers are uncertain, not absent", () => {

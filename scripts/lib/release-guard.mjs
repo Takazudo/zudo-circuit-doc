@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PACKAGES, assertReleaseTag } from "./release-core.mjs";
+import { PACKAGES, PACKAGE_NAMES, assertReleaseTag } from "./release-core.mjs";
 
 export { assertReleaseTag };
 
@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 async function main() {
   const [packageName, ...extraArgs] = process.argv.slice(2);
   if (!PACKAGES[packageName] || extraArgs.length > 0) {
-    throw new Error("Usage: node scripts/lib/release-guard.mjs <runtime|initializer>");
+    throw new Error(`Usage: node scripts/lib/release-guard.mjs <${PACKAGE_NAMES.join("|")}>`);
   }
 
   const config = PACKAGES[packageName];

@@ -4,10 +4,28 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 
+import { PACKAGES, PACKAGE_NAMES } from "../lib/release-core.mjs";
+
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(TEST_DIR, "../..");
 
 const WORKFLOWS = [
+  {
+    file: ".github/workflows/publish-zudo-model-stage.yml",
+    tag: "zudo-model-stage-v*.*.*",
+    packageName: "model-stage",
+    selector: "@takazudo/zudo-model-stage",
+    gates: [
+      "pnpm build",
+      "pnpm typecheck",
+      "pnpm test",
+      "pnpm check:template",
+      "pnpm --filter @takazudo/zudo-model-stage check:shape",
+      "pnpm doc:build",
+      "pnpm verify:pack --fixture empty\n",
+      "pnpm verify:pack --fixture minimal",
+    ],
+  },
   {
     file: ".github/workflows/publish-zudo-circuit-doc.yml",
     tag: "v*.*.*",
@@ -72,6 +90,22 @@ function jobPermissions(jobText) {
 }
 
 describe("npm publish workflows", () => {
+  test("each release package has its own workflow, and a tag starts exactly one of them", () => {
+    assert.deepEqual(WORKFLOWS.map((w) => w.packageName), PACKAGE_NAMES);
+    for (const { packageName, file } of WORKFLOWS) {
+      assert.equal(file, `.github/workflows/${PACKAGES[packageName].workflow}`);
+      const tag = PACKAGES[packageName].tag("1.2.3");
+      const started = WORKFLOWS.filter((w) => new RegExp(`^${w.tag.split("*").map(escapeRegExp).join("[^/]*")}$`, "u").test(tag));
+      assert.deepEqual(started.map((w) => w.packageName), [packageName]);
+    }
+  });
+
+  test("runtime admission can read the model-stage GitHub Release, without any write permission", () => {
+    const { jobs } = parseJobs(readFileSync(join(ROOT, ".github/workflows/publish-zudo-circuit-doc.yml"), "utf8"));
+    assert.match(jobs.admit, /GH_TOKEN: \$\{\{ github\.token \}\}/u);
+    assert.deepEqual(jobPermissions(jobs.admit), { contents: "read" });
+  });
+
   for (const workflow of WORKFLOWS) {
     const source = readFileSync(join(ROOT, workflow.file), "utf8");
     const { preamble, jobs } = parseJobs(source);
@@ -123,7 +157,7 @@ describe("npm publish workflows", () => {
       }
       assert.match(
         jobs.verify,
-        /git diff --exit-code -- packages\/circuit-doc\/CHANGELOG\.md packages\/create-zudo-circuit-doc\/CHANGELOG\.md/u,
+        /git diff --exit-code -- packages\/model-stage\/CHANGELOG\.md packages\/circuit-doc\/CHANGELOG\.md packages\/create-zudo-circuit-doc\/CHANGELOG\.md/u,
       );
       assert.match(jobs.verify, new RegExp(`"\\$RUNNER_TEMP/control/scripts/release\\.mjs" tarball-info --package ${workflow.packageName}`, "u"));
       assert.match(jobs.verify, /git archive "\$CONTROL_SHA" scripts\/release\.mjs scripts\/lib\/release-core\.mjs/u);

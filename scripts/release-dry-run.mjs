@@ -119,7 +119,7 @@ async function main() {
   }
 
   if (failed) process.exitCode = 1;
-  else console.log("\nRelease dry-run passed for both packages.");
+  else console.log(`\nRelease dry-run passed for all ${PACKAGES.length} packages.`);
   console.log(
     "\nNot verified locally: that the release tag exists on origin, CI on the release commit, GitHub OIDC,\n" +
       "the npm Trusted Publisher mapping, or provenance issuance. Only a real publish run proves OIDC;\n" +

@@ -7,10 +7,12 @@ import { describe, test } from "node:test";
 import {
   ReleaseError,
   UncertainStateError,
+  assessModelStageGate,
   assessRuntimeGate,
   changelogHasEntry,
   classifyTagCreate,
   describeGithubWriteFailure,
+  modelStageRequirement,
   parseCoordinatorInputs,
   planCoordinator,
   resolveExistingTag,
@@ -246,6 +248,65 @@ describe("initializer published-runtime gate", () => {
   });
 });
 
+describe("runtime model-stage gate", () => {
+  const present = { state: "present" };
+  const released = { modelStageVersion: "0.1.0", dependencyRange: "workspace:^", remoteTag: tagAt(OTHER), registry: present, githubRelease: present };
+
+  test("passes only when the model-stage version at the commit is on npm, tagged and released", () => {
+    assert.deepEqual(assessModelStageGate(released), { ok: true, problems: [] });
+    assert.equal(assessModelStageGate({ ...released, registry: { state: "absent" } }).ok, false);
+    assert.equal(assessModelStageGate({ ...released, remoteTag: null }).ok, false);
+    assert.equal(assessModelStageGate({ ...released, githubRelease: { state: "absent" } }).ok, false);
+  });
+
+  test("refuses both a new tag and a resumed publish, but not finalization", () => {
+    const modelStageGate = assessModelStageGate({ ...released, registry: { state: "absent" } });
+    assert.throws(() => planCoordinator(facts({ modelStageGate })), /Model-stage gate: model-stage 0\.1\.0 is not on npm yet/u);
+    assert.throws(() => planCoordinator(facts({ modelStageGate, remoteTag: tagAt(SHA) })), /Model-stage gate/u);
+    assert.equal(planCoordinator(facts({ modelStageGate, remoteTag: tagAt(SHA), registry: present })).action, "dispatch-finalize");
+    assert.equal(planCoordinator(facts({ modelStageGate: assessModelStageGate(released) })).action, "create-tag");
+  });
+
+  test("refuses a dependency range that does not select that version", () => {
+    assert.equal(assessModelStageGate({ ...released, dependencyRange: "^0.1.0" }).ok, true);
+    for (const dependencyRange of ["workspace:*", "^0.0.9", null]) {
+      assert.match(assessModelStageGate({ ...released, dependencyRange }).problems[0], /does not select \^0\.1\.0/u);
+    }
+  });
+
+  test("uncertain state stops instead of guessing", () => {
+    const uncertain = { state: "uncertain", reason: "HTTP 503" };
+    assert.throws(() => assessModelStageGate({ ...released, registry: uncertain }), UncertainStateError);
+    assert.throws(() => assessModelStageGate({ ...released, githubRelease: uncertain }), UncertainStateError);
+  });
+
+  test("runtime commits from before the split have no requirement; a dangling dependency is refused", () => {
+    assert.equal(modelStageRequirement({ runtimeManifest: { dependencies: { three: "0.187.0" } }, modelStageManifest: null }), null);
+    const dangling = modelStageRequirement({ runtimeManifest: { dependencies: { "@takazudo/zudo-model-stage": "workspace:^" } }, modelStageManifest: null });
+    assert.equal(assessModelStageGate(dangling).ok, false);
+  });
+
+  test("reads the requirement from the real manifests", () => {
+    const read = (dir) => JSON.parse(readFileSync(join(ROOT, `packages/${dir}/package.json`), "utf8"));
+    const modelStageManifest = read("model-stage");
+    assert.deepEqual(modelStageRequirement({ runtimeManifest: read("circuit-doc"), modelStageManifest }), {
+      modelStageVersion: modelStageManifest.version,
+      dependencyRange: "workspace:^",
+    });
+  });
+});
+
+describe("package npm has never seen", () => {
+  const registry = { state: "absent", packageExists: false };
+
+  test("is refused for a tag or publish, after every other check", () => {
+    assert.throws(() => planCoordinator(facts({ registry })), /never been published/u);
+    assert.throws(() => planCoordinator(facts({ registry, remoteTag: tagAt(SHA) })), /never been published/u);
+    const red = { ok: false, problems: ["CI Core concluded failure"], counted: [], ignored: [] };
+    assert.throws(() => planCoordinator(facts({ registry, ci: red })), /not green/u);
+  });
+});
+
 describe("tag creation and diagnostics", () => {
   test("classifies the refs API answer", () => {
     assert.deepEqual(classifyTagCreate({ status: 201, body: {} }), { outcome: "created" });
@@ -355,7 +416,7 @@ describe("release-coordinator.yml", () => {
     }
     assert.match(preamble, /dry_run:\s*\n(?:\s+.*\n)*?\s+default: true/u);
     assert.match(preamble, /allow_older_sha:\s*\n(?:\s+.*\n)*?\s+default: false/u);
-    assert.match(preamble, /options:\s*\n\s+- runtime\n\s+- initializer/u);
+    assert.match(preamble, /options:\s*\n\s+- model-stage\n\s+- runtime\n\s+- initializer\n/u);
     assert.match(preamble, /group: release-coordinator-\$\{\{ inputs\.package \}\}/u);
     assert.match(preamble, /cancel-in-progress: false/u);
   });
@@ -398,7 +459,7 @@ describe("release-coordinator.yml", () => {
   });
 
   test("the publish workflows keep the job name the coordinator reconciles on", () => {
-    for (const file of ["publish-zudo-circuit-doc.yml", "publish-create-zudo-circuit-doc.yml"]) {
+    for (const file of ["publish-zudo-model-stage.yml", "publish-zudo-circuit-doc.yml", "publish-create-zudo-circuit-doc.yml"]) {
       assert.match(readFileSync(join(ROOT, ".github/workflows", file), "utf8"), /name: Publish with OIDC\n/u);
     }
   });
