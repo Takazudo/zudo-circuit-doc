@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import type { StageDefinition } from "../../src/stage/definition.ts";
 import { indexStage } from "../../src/stage/layers.ts";
-import { applyScene, decodeState, encodeState, initialState, resolvePieceMode, type StageState } from "../../src/stage/state.ts";
+import { applyScene, decodeState, dropUnknown, encodeState, initialState, resolvePieceMode, type StageState } from "../../src/stage/state.ts";
 
 const definition: StageDefinition = {
   version: 1,
@@ -50,6 +50,15 @@ describe("scenes and links", () => {
     const before = { ...start, explode: 0.4, hiddenParts: ["U1"] };
     const after = applyScene(before, definition, { id: "s", label: "S", layers: { case: "hide" } }, { ...start, background: "black" });
     assert.deepEqual([after.explode, after.hiddenParts, after.background, after.layers], [0, [], "black", { case: "hide" }]);
+  });
+
+  it("forgets an isolated layer or a selection that the model no longer has", () => {
+    const known = [...layers.values()];
+    const parts = [{ id: "U1" }];
+    const gone: StageState = { ...start, isolate: { kind: "layer", id: "renamed" }, selected: "U9", explode: 1 };
+    assert.deepEqual(dropUnknown(gone, known, parts), { ...start, explode: 1 });
+    const kept: StageState = { ...start, isolate: { kind: "part", id: "U1" }, selected: "U1" };
+    assert.equal(dropUnknown(kept, known, parts), kept);
   });
 
   it("round-trips a full state and camera, names with separators included", () => {

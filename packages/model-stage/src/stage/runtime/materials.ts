@@ -80,6 +80,16 @@ function standardMaterial(source: Material): MeshStandardMaterial {
   return material;
 }
 
+type EdgeMaterials = { readonly plain: LineBasicMaterial; readonly ghost: LineBasicMaterial; readonly accent: LineBasicMaterial };
+
+function edgeMaterials(clippingPlanes: Plane[] | null): EdgeMaterials {
+  return {
+    plain: new LineBasicMaterial({ transparent: true, opacity: 0.55, clippingPlanes }),
+    ghost: new LineBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, clippingPlanes }),
+    accent: new LineBasicMaterial({ transparent: true, depthTest: false, clippingPlanes }),
+  };
+}
+
 /**
  * Owns every material on the stage. Pieces share base materials, and each look
  * is derived once per base, so switching a display mode allocates nothing after
@@ -88,9 +98,9 @@ function standardMaterial(source: Material): MeshStandardMaterial {
 export class MaterialLibrary {
   readonly cutPlanes: Plane[] = [];
   readonly hatch = { value: 9 };
-  readonly edge = new LineBasicMaterial({ transparent: true, opacity: 0.55, clippingPlanes: this.cutPlanes });
-  readonly ghostEdge = new LineBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, clippingPlanes: this.cutPlanes });
-  readonly accentEdge = new LineBasicMaterial({ transparent: true, depthTest: false, clippingPlanes: this.cutPlanes });
+  readonly cutEdges = edgeMaterials(this.cutPlanes);
+  /** For parts that a section leaves whole. */
+  readonly wholeEdges = edgeMaterials(null);
   private readonly accent = new Color("#2f7de1");
   private readonly bases = new Map<string, MeshStandardMaterial>();
   private readonly looks = new Map<string, Material>();
@@ -119,13 +129,26 @@ export class MaterialLibrary {
         clearcoat: finish.clearcoat ?? 0,
         clearcoatRoughness: 0.25,
         opacity: finish.opacity ?? material.opacity,
+        alphaTest: material.alphaTest,
+        alphaMap: material.alphaMap,
+        normalMap: material.normalMap,
+        normalScale: material.normalScale,
+        aoMap: material.aoMap,
+        aoMapIntensity: material.aoMapIntensity,
+        emissive: material.emissive,
+        emissiveIntensity: material.emissiveIntensity,
+        emissiveMap: material.emissiveMap,
+        // These maps multiply the value, so a finish that sets it replaces them.
+        roughnessMap: finish.roughness === undefined ? material.roughnessMap : null,
+        metalnessMap: finish.metalness === undefined ? material.metalnessMap : null,
       });
       if (finish.transmission !== undefined) {
         Object.assign(physical, { transmission: finish.transmission, thickness: 6, ior: 1.49, opacity: 1 });
         physical.attenuationColor.copy(physical.color);
         physical.attenuationDistance = 40;
       }
-      physical.transparent = physical.opacity < 1;
+      // A texture can be see-through at opacity 1, as a printed logo is.
+      physical.transparent = physical.opacity < 1 || (finish.opacity === undefined && finish.transmission === undefined && material.transparent);
       material = physical;
     }
     if (material.transparent) material.depthWrite = false;
@@ -180,10 +203,12 @@ export class MaterialLibrary {
   }
 
   setTone(tone: "light" | "dark"): void {
-    this.edge.color.set(tone === "light" ? "#1b1f24" : "#d5dbe3");
-    this.edge.opacity = tone === "light" ? 0.6 : 0.38;
-    this.ghostEdge.color.set(tone === "light" ? "#39424e" : "#cdd6e2");
-    this.accentEdge.color.copy(this.accent);
+    for (const { plain, ghost, accent } of [this.cutEdges, this.wholeEdges]) {
+      plain.color.set(tone === "light" ? "#1b1f24" : "#d5dbe3");
+      plain.opacity = tone === "light" ? 0.6 : 0.38;
+      ghost.color.set(tone === "light" ? "#39424e" : "#cdd6e2");
+      accent.color.copy(this.accent);
+    }
   }
 
   dispose(): void {
@@ -192,8 +217,6 @@ export class MaterialLibrary {
       for (const value of Object.values(material)) if ((value as { isTexture?: boolean } | null)?.isTexture === true) (value as { dispose(): void }).dispose();
       material.dispose();
     }
-    this.edge.dispose();
-    this.ghostEdge.dispose();
-    this.accentEdge.dispose();
+    for (const edges of [this.cutEdges, this.wholeEdges]) for (const material of Object.values(edges)) material.dispose();
   }
 }

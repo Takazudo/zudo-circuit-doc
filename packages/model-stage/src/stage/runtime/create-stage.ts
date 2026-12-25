@@ -30,9 +30,10 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 import { resolveBackdrop } from "../backdrops.ts";
 import type { LayerMode, StageDefinition, Vec3 } from "../definition.ts";
-import { indexStage, type LayerNode, type MeshIdentity } from "../layers.ts";
+import { indexStage, type LayerNode } from "../layers.ts";
 import { resolvePieceMode, type StageState } from "../state.ts";
 import { anglesOf, clamp, directionOf, fitHeight, mixPose, stageViews, type Bounds, type CameraPose } from "../views.ts";
+import { collectMeshes } from "./collect.ts";
 import { backdropTexture, ContactShadow, disposeGeometry, StageGrid } from "./ground.ts";
 import { loadSource, type StageObjects } from "./load.ts";
 import { MaterialLibrary, type Look } from "./materials.ts";
@@ -200,15 +201,14 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   scene.add(shadow.object, grid.object, dimensionSet.object, measureSet.object, planeOutline.object);
 
   // ── Sort meshes into pieces ───────────────────────────────────────────────
-  const found: { readonly mesh: Mesh; readonly identity: MeshIdentity }[] = [];
-  sources.forEach((source, index) => collectMeshes(source, definition.sources[index]!.id, found));
+  const found = sources.flatMap((source, index) => collectMeshes(source, definition.sources[index]!.id));
   if (found.length === 0) throw new Error("The model contains no meshes");
   const index = indexStage(definition, found.map((entry) => entry.identity));
   const layerById = new Map(index.layers.map((layer) => [layer.id, layer]));
   const pieces: Piece[] = [];
   const byKey = new Map<string, Piece>();
   const pieceOf = new Map<Object3D, Piece>();
-  for (const { mesh, identity } of found) {
+  for (const { mesh, identity, world } of found) {
     const layer = index.layerOf(identity);
     const part = index.partOf(identity);
     const filters = index.filtersOf(identity);
@@ -221,8 +221,6 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
       model.add(piece.group);
     }
     // Baking the transform into one matrix lets a piece move in plain millimetres.
-    mesh.updateWorldMatrix(true, false);
-    const world = mesh.matrixWorld.clone();
     mesh.removeFromParent();
     mesh.clear();
     mesh.matrixAutoUpdate = false;
@@ -256,6 +254,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   controls.zoomToCursor = true;
   controls.rotateSpeed = 0.9;
   let aspect = 1;
+  let fittedAspect = 1;
   let inset = 0;
   const tan = Math.tan(MathUtils.degToRad(FOV / 2));
   const span = Math.max(assembledSize.length(), 1e-3);
@@ -304,6 +303,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     return box.isEmpty() ? assembled.clone() : box;
   }
   function fitted(angles: Pick<CameraPose, "azimuth" | "elevation">, part?: string): CameraPose {
+    fittedAspect = aspect;
     // Fit where an explode in progress will end, not where it is now.
     const explode = shownExplode;
     placePieces(state.explode);
@@ -339,6 +339,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     if (explodeFlight !== null) {
       const t = easeAt(now, explodeFlight.start);
       placePieces(MathUtils.lerp(explodeFlight.from, explodeFlight.to, t));
+      applyNotes();
       if (t === 1) explodeFlight = null;
       else moving = true;
     }
@@ -436,9 +437,21 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
       }
       const visible = hidden.map((object) => object.visible);
       for (const object of hidden) object.visible = false;
-      render();
+      renderShadowCasters(render);
       hidden.forEach((object, at) => { object.visible = visible[at]!; });
     });
+  }
+
+  /** Parts that a section leaves whole keep their whole shadow. */
+  function renderShadowCasters(render: (options: { readonly isCut: boolean; readonly isFirst: boolean }) => void): void {
+    const shown = pieces.filter((piece) => piece.group.visible);
+    const whole = state.section === null ? [] : shown.filter((piece) => piece.uncut);
+    for (const piece of whole) piece.group.visible = false;
+    render({ isCut: true, isFirst: true });
+    if (whole.length === 0) return;
+    for (const piece of shown) piece.group.visible = piece.uncut;
+    render({ isCut: false, isFirst: false });
+    for (const piece of shown) piece.group.visible = true;
   }
 
   const raycaster = new Raycaster();
@@ -483,7 +496,8 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
         }
         if (entry.edges === null) continue;
         entry.edges.visible = outlined;
-        entry.edges.material = selected ? materials.accentEdge : look === "ghost" ? materials.ghostEdge : materials.edge;
+        const edges = piece.uncut ? materials.wholeEdges : materials.cutEdges;
+        entry.edges.material = selected ? edges.accent : look === "ghost" ? edges.ghost : edges.plain;
         entry.edges.renderOrder = selected ? 9 : 2;
       }
     }
@@ -537,12 +551,17 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     labels.clear("dim:");
     for (const text of texts) labels.set(`dim:${text.id}`, "dimension", text.text, text.at);
   }
+  /** Closed with ";" so that clearing note 1 leaves note 10 alone. */
+  const noteId = (i: number): string => `note:${i};`;
   function applyNotes(): void {
-    labels.clear("note:");
-    if (!state.notes) return;
+    if (!state.notes) {
+      labels.clear("note:");
+      return;
+    }
     definition.notes?.forEach((note, i) => {
       const at = note.at !== undefined ? new Vector3(...note.at) : partAnchor(note.part!);
-      if (at !== null) labels.set(`note:${i}`, "note", note.label, at);
+      if (at === null) labels.clear(noteId(i));
+      else labels.set(noteId(i), "note", note.label, at);
     });
   }
   /** Fade a note whose subject something else covers. Too slow to run mid-turn. */
@@ -551,13 +570,13 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     camera.updateMatrixWorld();
     const solid = pieces.filter((piece) => piece.mode === "show").map((piece) => piece.group);
     definition.notes?.forEach((note, i) => {
-      const at = labels.at(`note:${i}`);
+      const at = labels.at(noteId(i));
       if (at === null) return;
       const { x, y } = at.clone().project(camera);
       raycaster.setFromCamera(pointer.set(x, y), camera);
       const reach = raycaster.ray.origin.distanceTo(at) - span * 0.01;
       const [hit] = raycaster.intersectObjects(solid, true);
-      labels.fade(`note:${i}`, hit !== undefined && hit.distance < reach && pieceOf.get(hit.object)?.part !== note.part);
+      labels.fade(noteId(i), hit !== undefined && hit.distance < reach && pieceOf.get(hit.object)?.part !== note.part);
     });
   }
   function partAnchor(part: string): Vector3 | null {
@@ -595,7 +614,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
       dimensionSet.set([]);
       labels.clear("dim:");
     }
-    if (changed("notes", "layers", "isolate", "hiddenParts", "filtersOff")) applyNotes();
+    if (changed("notes", "explode", "layers", "isolate", "hiddenParts", "filtersOff")) applyNotes();
     invalidate();
   }
 
@@ -716,10 +735,10 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     shapeCameras();
   }
   const observer = new ResizeObserver(() => {
-    const before = aspect;
     resize();
-    // A new shape (rotated phone, fullscreen) deserves a new fit.
-    if (Math.abs(aspect / before - 1) > 0.15) fly(fitted(flight?.to ?? readPose()));
+    // A new shape (rotated phone, fullscreen) deserves a new fit, also when it
+    // is reached in many small steps.
+    if (Math.abs(aspect / fittedAspect - 1) > 0.15) fly(fitted(flight?.to ?? readPose()));
     // Resizing clears the canvas; waiting for the next frame would flash.
     if (!disposed) draw();
   });
@@ -807,7 +826,9 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     },
     capture() {
       draw();
-      return new Promise((resolve, reject) => renderer.domElement.toBlob(
+      // Values and notes are HTML above the canvas; lines without them say nothing.
+      const picture = labels.flatten(renderer.domElement);
+      return new Promise((resolve, reject) => picture.toBlob(
         (blob) => blob === null ? reject(new Error("The browser could not encode the image")) : resolve(blob),
         "image/png",
       ));
@@ -824,24 +845,6 @@ function easeAt(now: number, start: number): number {
 
 function toBounds(box: Box3): Bounds {
   return { min: box.min.toArray(), max: box.max.toArray() };
-}
-
-function collectMeshes(source: Object3D, id: string, out: { mesh: Mesh; identity: MeshIdentity }[]): void {
-  // `source > orientation > file root`: names start below the file's own root,
-  // and wrapper nodes that only hold one child say nothing about structure.
-  let root = source.children[0]?.children[0] ?? source;
-  while (root.children.length === 1 && (root as Mesh).isMesh !== true && (root.children[0] as Mesh).isMesh !== true) root = root.children[0]!;
-  const visit = (object: Object3D, path: readonly string[]): void => {
-    const name = String(object.userData.name ?? object.name);
-    const here = object === root && (object as Mesh).isMesh !== true || name === "" ? path : [...path, name];
-    const mesh = object as Mesh;
-    if (mesh.isMesh === true) {
-      const own = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material | undefined;
-      out.push({ mesh, identity: { source: id, path: here.length > 0 ? here : [id], material: own?.name ?? "" } });
-    }
-    for (const child of object.children) visit(child, here);
-  };
-  visit(root, []);
 }
 
 /**

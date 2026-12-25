@@ -57,6 +57,41 @@ export class LabelLayer {
     }
   }
 
+  /** The canvas with the visible labels painted on, as the page shows them. */
+  flatten(source: HTMLCanvasElement): HTMLCanvasElement {
+    const picture = this.element.ownerDocument.createElement("canvas");
+    picture.width = source.width;
+    picture.height = source.height;
+    const context = picture.getContext("2d")!;
+    context.drawImage(source, 0, 0);
+    const frame = this.element.getBoundingClientRect();
+    if (frame.width === 0) return picture;
+    const scale = source.width / frame.width;
+    context.scale(scale, scale);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    for (const { node } of this.labels.values()) {
+      if (node.style.visibility === "hidden" || node.dataset.kind === "hover") continue;
+      const box = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      const border = Number.parseFloat(style.borderTopWidth) || 0;
+      context.globalAlpha = Number(style.opacity);
+      context.beginPath();
+      context.roundRect(box.left - frame.left + border / 2, box.top - frame.top + border / 2, box.width - border, box.height - border, Math.min(Number.parseFloat(style.borderTopLeftRadius) || 0, box.width / 2));
+      context.fillStyle = style.backgroundColor;
+      context.fill();
+      if (border > 0) {
+        context.lineWidth = border;
+        context.strokeStyle = style.borderTopColor;
+        context.stroke();
+      }
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      context.fillStyle = style.color;
+      context.fillText(node.textContent ?? "", box.left - frame.left + box.width / 2, box.top - frame.top + box.height / 2);
+    }
+    return picture;
+  }
+
   dispose(): void {
     this.element.remove();
   }

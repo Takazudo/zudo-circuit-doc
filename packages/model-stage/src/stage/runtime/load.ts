@@ -13,6 +13,7 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
 
 import { formatOf, sourcePlacement, type StageSource } from "../definition.ts";
+import { markNodePieces } from "./collect.ts";
 
 export type LoadProgress = { readonly loaded: number; readonly total: number };
 
@@ -92,7 +93,11 @@ async function readAll(response: Response, onProgress: (progress: LoadProgress) 
 
 async function parse(bytes: ArrayBuffer, source: StageSource, index: number): Promise<Object3D> {
   const format = formatOf(source);
-  if (format === "glb") return (await new GLTFLoader().parseAsync(bytes, "")).scene;
+  if (format === "glb") {
+    const { scene, parser } = await new GLTFLoader().parseAsync(bytes, "");
+    markNodePieces(scene, parser.associations as ReadonlyMap<unknown, { readonly nodes?: number; readonly primitives?: number }>);
+    return scene;
+  }
   if (format === "stl") {
     const geometry = new STLLoader().parse(bytes);
     const mesh = new Mesh<BufferGeometry, Material>(geometry, new MeshStandardMaterial({

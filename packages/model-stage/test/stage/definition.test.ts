@@ -18,6 +18,8 @@ describe("parseStageDefinition", () => {
     ["no sources", { sources: [] }, /sources/u],
     ["a script URL in a source", { sources: [{ id: "box", url: "javascript:alert(1)" }] }, /url/u],
     ["a script URL in a part link", { parts: { U1: { href: " javascript:alert(1)" } } }, /href/u],
+    ["a script URL hidden by a tab", { parts: { U1: { href: "java\tscript:alert(1)" } } }, /href/u],
+    ["a script URL behind a control character", { parts: { U1: { href: "\u0001javascript:alert(1)" } } }, /href/u],
     ["two layers of one id", { layers: [{ id: "a", label: "A" }, { id: "b", label: "B", layers: [{ id: "a", label: "A" }] }] }, /a/u],
     ["a scene naming an unknown layer", { layers: [{ id: "a", label: "A" }], scenes: [{ id: "s", label: "S", layers: { nope: "hide" } }] }, /nope/u],
     ["a broken part pattern", { partPattern: "(" }, /partPattern/u],

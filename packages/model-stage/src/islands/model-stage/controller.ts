@@ -3,7 +3,7 @@ import { batch, computed, signal, type Scope, type ReadonlySignal, type Signal }
 import { definitionForModel, parseStageDefinition, type LayerMode, type StageDefinition } from "../../stage/definition.ts";
 import type { LayerNode } from "../../stage/layers.ts";
 import type { Stage, StageMeasurement, StageOptions, StagePart } from "../../stage/runtime/create-stage.ts";
-import { applyScene, decodeState, encodeState, initialState, layerMode, type StageLook, type StageState } from "../../stage/state.ts";
+import { applyScene, decodeState, dropUnknown, encodeState, initialState, layerMode, type StageLook, type StageState } from "../../stage/state.ts";
 import type { CameraPose } from "../../stage/views.ts";
 import type { StageStrings } from "./strings.ts";
 
@@ -92,12 +92,11 @@ export class StageController {
       const start = { state: scene === undefined ? base : applyScene(base, definition, scene, base), scene: scene?.id ?? null, look: lookOf(base) };
       const restored = linked === null ? null : decodeState(linked, definition);
       // A retry keeps what the reader had arranged.
-      const state = this.start === null ? restored?.state ?? start.state : this.state.value;
-      this.start = start;
-      this.look ??= start.look;
+      const isFirst = this.start === null;
+      const wanted = isFirst ? restored?.state ?? start.state : this.state.value;
       const options: StageOptions = {
         definition: scene?.view === undefined ? definition : { ...definition, view: scene.view },
-        state,
+        state: wanted,
         pageTheme: pageTheme(),
         signal: attempt.signal,
         reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -116,8 +115,12 @@ export class StageController {
         stage.dispose();
         return;
       }
-      if (restored?.camera !== undefined) stage.setCamera(restored.camera);
+      const state = dropUnknown(wanted, stage.layers, stage.parts);
+      if (state !== wanted) stage.setState(state);
+      if (isFirst && restored?.camera !== undefined) stage.setCamera(restored.camera);
       this.stage = stage;
+      this.start = start;
+      this.look ??= start.look;
       stage.setMeasuring(this.measuring.value);
       const used = usedLayers(stage.layers, stage.parts);
       const unused = stage.layers.filter((layer) => !used.has(layer.id));
@@ -125,7 +128,7 @@ export class StageController {
       batch(() => {
         this.definition.value = definition;
         this.state.value = state;
-        this.scene.value = restored === null ? start.scene : null;
+        if (isFirst) this.scene.value = restored === null ? start.scene : null;
         this.layers.value = stage.layers.filter((layer) => used.has(layer.id));
         this.parts.value = stage.parts;
         this.phase.value = "ready";

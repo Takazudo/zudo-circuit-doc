@@ -36,8 +36,10 @@ export class ContactShadow {
   private readonly blur: ShaderMaterial;
   private readonly quad: Mesh;
 
+  private readonly cutPlanes: Plane[];
+
   constructor(cutPlanes: Plane[]) {
-    this.depth.clippingPlanes = cutPlanes;
+    this.cutPlanes = cutPlanes;
     this.depth.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         "gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );",
@@ -94,19 +96,23 @@ export class ContactShadow {
   }
 
   /** `withoutStage` must hide everything that casts no shadow while it runs. */
-  update(renderer: WebGLRenderer, scene: Scene, withoutStage: (draw: () => void) => void): void {
+  update(renderer: WebGLRenderer, scene: Scene, withoutStage: (draw: (options: { readonly isCut: boolean; readonly isFirst: boolean }) => void) => void): void {
     const { background, overrideMaterial, environment } = scene;
     const target = renderer.getRenderTarget();
     this.plane.visible = false;
     scene.background = null;
     scene.environment = null;
     scene.overrideMaterial = this.depth;
-    withoutStage(() => {
+    const { autoClear } = renderer;
+    renderer.autoClear = false;
+    withoutStage(({ isCut, isFirst }) => {
+      this.depth.clippingPlanes = isCut ? this.cutPlanes : null;
       renderer.setRenderTarget(this.target);
       renderer.setClearColor(0x000000, 0);
-      renderer.clear();
+      if (isFirst) renderer.clear();
       renderer.render(scene, this.camera);
     });
+    renderer.autoClear = autoClear;
     Object.assign(scene, { background, overrideMaterial, environment });
     for (const [x, y] of [[5, 0], [0, 5], [2.2, 0], [0, 2.2]] as const) this.pass(renderer, x / SHADOW_SIZE, y / SHADOW_SIZE);
     renderer.setRenderTarget(target);

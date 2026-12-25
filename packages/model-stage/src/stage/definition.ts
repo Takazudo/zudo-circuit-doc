@@ -192,7 +192,9 @@ function vector(value: unknown, path: string): void {
 
 function safeUrl(value: unknown, path: string): void {
   if (value === undefined) return;
-  if (UNSAFE_SCHEME.test(text(value, path))) throw new StageDefinitionError(path, "uses a scheme that is not allowed");
+  // Browsers drop these before they read the scheme, so "java\tscript:" still runs.
+  const seen = text(value, path).replace(/^[\u0000-\u0020]+|[\t\n\r]/gu, "");
+  if (UNSAFE_SCHEME.test(seen)) throw new StageDefinitionError(path, "uses a scheme that is not allowed");
 }
 
 function matches(value: unknown, path: string): void {

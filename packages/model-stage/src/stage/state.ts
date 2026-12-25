@@ -189,6 +189,16 @@ export function decodeState(encoded: string, definition: StageDefinition): { rea
   return camera === undefined ? { state: next } : { state: next, camera };
 }
 
+/** Drop what a link names but the model no longer has, or isolating it would fade everything. */
+export function dropUnknown(state: StageState, layers: readonly { readonly id: string }[], parts: readonly { readonly id: string }[]): StageState {
+  const has = (list: readonly { readonly id: string }[], id: string): boolean => list.some((entry) => entry.id === id);
+  const { isolate, selected } = state;
+  const isolateFound = isolate === null || has(isolate.kind === "layer" ? layers : parts, isolate.id);
+  const selectedFound = selected === null || has(parts, selected);
+  if (isolateFound && selectedFound) return state;
+  return { ...state, isolate: isolateFound ? isolate : null, selected: selectedFound ? selected : null };
+}
+
 function round(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
