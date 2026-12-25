@@ -124,6 +124,8 @@ export async function runBrowserSmoke(options: BrowserSmokeOptions): Promise<Bro
           status: document.querySelector('[data-model-viewer-status]')?.textContent,
           canvases: document.querySelectorAll('[data-model-viewer-viewport] canvas').length,
           readyState: document.readyState,
+          visibility: document.visibilityState,
+          modelDialogOpen: document.querySelector('[data-component-preview-dialog="model"]')?.open,
           marker: document.querySelector('[data-zfb-island="PackageModelViewerIsland"]')?.outerHTML.slice(0, 300),
           scripts: [...document.scripts].map((script) => script.src || 'inline').slice(-10),
         })`,

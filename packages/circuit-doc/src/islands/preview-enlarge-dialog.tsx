@@ -27,7 +27,20 @@ export function PreviewEnlargeDialog({
   title,
   variant,
 }: PreviewEnlargeDialogProps) {
-  const { dialogRef, handleBackdropClick } = modalDialog(getScope(), {
+  const scope = getScope();
+  // Chrome sends `close` and `toggle` in no fixed order. If one of them has
+  // already unmounted the preview and the reader opened it again, the other
+  // still belongs to the earlier session and must not close this one.
+  // Registered before modalDialog's own `close` listener.
+  scope.onActivate(() => {
+    const dialog = dialogRef.current;
+    const ignoreLateClose = (event: Event): void => {
+      if (dialog?.open === true) event.stopImmediatePropagation();
+    };
+    dialog?.addEventListener("close", ignoreLateClose, true);
+    return () => dialog?.removeEventListener("close", ignoreLateClose, true);
+  });
+  const { dialogRef, handleBackdropClick } = modalDialog(scope, {
     isOpen,
     onClose,
     navigateEvent: AFTER_NAVIGATE_EVENT,
@@ -48,7 +61,7 @@ export function PreviewEnlargeDialog({
         // Chrome can close a modal after an earlier Escape without firing
         // `close`. `toggle` still reports the closed state, so the controlled
         // preview unmounts and the enlarge control can open the dialog again.
-        if (event.newState === "closed" && isOpen.value) onClose();
+        if (event.newState === "closed" && isOpen.value && !event.currentTarget.open) onClose();
       }}
       on:keydown={(event) => {
         if (event.key !== "Tab") return;

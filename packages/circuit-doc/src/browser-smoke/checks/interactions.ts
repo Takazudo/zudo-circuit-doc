@@ -443,6 +443,21 @@ export async function exerciseModelDialog(cdp: CdpClient): Promise<void> {
   for (let cycle = 1; cycle <= 2; cycle += 1) {
     await evaluate(cdp, `document.querySelector(${JSON.stringify(triggerSelector)}).click()`);
     await waitFor(cdp, `document.querySelector('[data-model-viewer-instance="dialog"]')?.dataset.viewerState === 'ready'`, 20_000);
+    // The second of a session's two closing events can arrive after a reopen.
+    assertEqual(
+      await evaluate(
+        cdp,
+        `(async () => {
+          const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+          dialog.dispatchEvent(new Event('close'));
+          dialog.dispatchEvent(new ToggleEvent('toggle', { oldState: 'open', newState: 'closed' }));
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          return dialog.open && dialog.querySelector('[data-model-viewer-instance="dialog"]')?.dataset.viewerState === 'ready';
+        })()`,
+      ),
+      true,
+      `model dialog reopen cycle ${cycle} ignores a late closing event`,
+    );
     await evaluate(
       cdp,
       `
