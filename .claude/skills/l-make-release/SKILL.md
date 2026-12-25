@@ -1,17 +1,21 @@
 ---
 description: >-
-  Release @takazudo/zudo-circuit-doc and create-zudo-circuit-doc end to end.
-  By default, judge both packages and publish each that has something to ship,
-  runtime first. An explicit runtime or initializer request selects one package.
+  Release @takazudo/zudo-model-stage, @takazudo/zudo-circuit-doc and
+  create-zudo-circuit-doc end to end. By default, judge all three packages and
+  publish each that has something to ship, in the order model-stage, runtime,
+  initializer. An explicit model-stage, runtime or initializer request selects
+  one package.
   The invocation authorizes the complete release; --confirm adds a proposal
   checkpoint. Use for "bump version", "cut a release", "release zudo-circuit-doc",
+  "release zudo-model-stage", "release model-stage",
   "release create-zudo-circuit-doc", "release the initializer", and "make a release".
 user-invocable: true
 argument-description: >-
   Optional major, minor, or patch forces that bump level; without one, judge
-  commits under Scheme B. runtime selects @takazudo/zudo-circuit-doc;
-  create-zudo-circuit-doc or initializer selects the initializer. In a combined
-  run a level applies to the runtime and the initializer is commit-judged.
+  commits under Scheme B. model-stage selects @takazudo/zudo-model-stage;
+  runtime selects @takazudo/zudo-circuit-doc; create-zudo-circuit-doc or
+  initializer selects the initializer. In a combined run a level applies to the
+  runtime and the other packages are commit-judged.
   --confirm waits at the proposal; cancel aborts a not-yet-published release.
 ---
 
@@ -27,6 +31,7 @@ rules.
 
 | Package | Helper `--package` | Manifest | Tag | Workflow |
 | --- | --- | --- | --- | --- |
+| `@takazudo/zudo-model-stage` | `model-stage` | `packages/model-stage/package.json` | `zudo-model-stage-vX.Y.Z` | `publish-zudo-model-stage.yml` |
 | `@takazudo/zudo-circuit-doc` | `runtime` | `packages/circuit-doc/package.json` | `vX.Y.Z` | `publish-zudo-circuit-doc.yml` |
 | `create-zudo-circuit-doc` | `initializer` | `packages/create-zudo-circuit-doc/package.json` | `create-zudo-circuit-doc-vX.Y.Z` | `publish-create-zudo-circuit-doc.yml` |
 
@@ -40,6 +45,14 @@ npm token exists or is needed. The skill never
 runs `npm publish` / `pnpm publish` and never creates the GitHub Release
 itself; the workflow's `finalize` job does.
 
+**A package's very first version is the owner's step.** npm Trusted Publishing
+cannot create a package, so the owner publishes it by hand (publishing.md,
+"First publish of a new package"). When `preflight` or the coordinator says a
+package "has never been published", prepare and land its release commit, then
+stop and hand the owner that section with the exact SHA and version. Do not
+start the coordinator for it and do not push its tag. Everything after it in the
+release order waits until its `status` shows `missing: []`.
+
 **Heavy commands** (`pnpm build`, `pnpm doc:build`, `pnpm verify:pack ...`):
 when `$HOME/.claude/scripts/heavy-guard.sh` is present (the owner's Mac;
 `preflight` reports it), run them as
@@ -48,14 +61,24 @@ its `verdict=` and exit-75 rules. Otherwise run them directly.
 
 ## Selection and authorization
 
-- With no package selected, judge both and release every package with work to
-  ship. A request naming only `runtime` or `@takazudo/zudo-circuit-doc`
-  selects the runtime. `create-zudo-circuit-doc` or `initializer` selects only
-  the initializer. If both are selected, release runtime first and complete
-  its verification (`status` shows `missing: []`) before beginning initializer
-  mutation or its release gate. Use separate commits, tags, changelogs,
-  workflows, and GitHub Releases.
+- With no package selected, judge all three and release every package with work
+  to ship. A request naming only `model-stage` or `@takazudo/zudo-model-stage`
+  selects model-stage; `runtime` or `@takazudo/zudo-circuit-doc` selects the
+  runtime; `create-zudo-circuit-doc` or `initializer` selects only the
+  initializer. The order is always model-stage, runtime, initializer: complete
+  one package's verification (`status` shows `missing: []`) before beginning
+  the next one's mutation or release gate. Use separate commits, tags,
+  changelogs, workflows, and GitHub Releases.
+- Model-stage work means no model-stage tag exists yet, or commits since its
+  latest `zudo-model-stage-v*.*.*` tag touch `packages/model-stage/**`. A
+  model-stage patch alone does not force a runtime release, because the
+  runtime's caret range already admits it. The reverse is strict: if the
+  runtime is selected and package files of model-stage changed since its latest
+  tag, model-stage must be released first, even when only the runtime was
+  requested. Say so in the proposal, and stop if the request excludes it.
 - Runtime work means runtime-relevant commits since its latest `v*.*.*` tag.
+  A model-stage minor or major release is runtime work too, because the
+  runtime's dependency range must move.
   Initializer work means no initializer tag exists yet; or commits since the
   latest `create-zudo-circuit-doc-v*.*.*` tag touch
   `packages/create-zudo-circuit-doc/**`, `scripts/sync-create-template.mjs`, or
@@ -63,13 +86,13 @@ its `verdict=` and exit-75 rules. Otherwise run them directly.
   the runtime minor or major version. Exclude a previous runtime release's
   generated template range rewrite when judging initializer-only work. A
   runtime patch alone does not force an initializer release because its caret
-  dependency range already admits that patch. If neither has work, report it
+  dependency range already admits that patch. If no package has work, report it
   and stop.
 - The invocation authorizes the selected release through npm publication and
   GitHub Release creation. Print the entire proposal before mutation and
   continue by default. With `--confirm`, perform the read-only proposal work,
   then wait for explicit confirmation before mutation. Once confirmed,
-  continue through both selected packages without another prompt. `cancel`
+  continue through every selected package without another prompt. `cancel`
   goes directly to [Cancelling](#cancelling).
 
 ## 1. Preflight and release mode
@@ -93,7 +116,8 @@ Bring a behind `main` current first; stop on divergence rather than guessing
 which tree to release. Pending or failed CI at HEAD is a stop.
 
 Read the manifest version (`CUR`) and the latest tag in **the package's own
-namespace** (`git tag -l 'v*.*.*' --sort=-v:refname` for runtime,
+namespace** (`git tag -l 'zudo-model-stage-v*.*.*' --sort=-v:refname` for model-stage,
+`git tag -l 'v*.*.*' --sort=-v:refname` for runtime,
 `git tag -l 'create-zudo-circuit-doc-v*.*.*' --sort=-v:refname` for
 initializer). Validate exact stable `X.Y.Z` tags before using them as bases.
 Exact npm state always comes from
@@ -104,7 +128,9 @@ absence.
 - **first:** no tag exists in that namespace. Analyze the package's history,
   including the commit that introduced its manifest. A seeded `0.1.0` is
   unpublished preparation, not evidence of a release; `registry-state` must
-  say `absent`.
+  say `absent`. If it says `present`, the owner published by hand and the tag is
+  still missing: point them to step 5 of publishing.md "First publish of a new
+  package".
 - **bump:** the tag for `CUR` exists. Run
   `node scripts/release.mjs status --package <p> --version <CUR>`; if anything
   is `missing`, recover that version first (see
@@ -145,7 +171,7 @@ For automatic pre-1.0 Scheme B judgement, a breaking change bumps **minor**
 alone does not bump minor. An explicit `major`, `minor`, or `patch` overrides
 the level for the selected package; `major` is the intentional escape hatch
 for `1.0.0`. In a combined run, that argument applies to the runtime, while
-the initializer remains commit-judged. Explain any patch proposal containing
+model-stage and the initializer remain commit-judged. Explain any patch proposal containing
 only non-feature/non-fix commits.
 
 A first release normally retains the seeded `0.1.0` and finalizes its
@@ -155,10 +181,10 @@ requested, explain the choice and never silently lower a prepared version. New
 versions must exceed the current manifest version except when retaining an
 unpublished first version. Never propose a lower version.
 
-Present one proposal listing both selected packages, their current and new
+Present one proposal listing every selected package, their current and new
 versions, reason, tag, relevant commits with hashes, and changelog categories.
-State when one package is omitted. State the fixed runtime → initializer
-order. A confirmed `--confirm` proposal authorizes the whole selected flow.
+State which packages are omitted. State the fixed model-stage → runtime →
+initializer order. A confirmed `--confirm` proposal authorizes the whole selected flow.
 
 ## 3. Prepare one package
 
@@ -171,10 +197,12 @@ Prepare and finish each package separately in the selected order.
    `^<runtime version>`, a caret range, never an exact pin. Leave generated
    `minimumReleaseAge: 0`; publishing.md states when it can be reconsidered.
 2. Write English release notes in
-   `doc/src/content/docs/changelog/zudo-circuit-doc/<version>.mdx` for runtime
+   `doc/src/content/docs/changelog/zudo-model-stage/<version>.mdx` for
+   model-stage,
+   `doc/src/content/docs/changelog/zudo-circuit-doc/<version>.mdx` for runtime,
    or `doc/src/content/docs/changelog/create-zudo-circuit-doc/<version>.mdx`
    for initializer. On a first `0.1.0`, finalize the existing seed in place:
-   replace `Released: unreleased` and its `Finalized by` sentence with the
+   replace `Released: unreleased` (and a `Finalized by` sentence, if any) with the
    actual release date and content. If the first version changes, move the
    seed to the chosen version; do not leave a fictional 0.1.0 page. Use the
    existing frontmatter shape: `title`, `description`, `sidebar_position`,
@@ -183,7 +211,8 @@ Prepare and finish each package separately in the selected order.
    package's** changelog directory. Add only categories with real entries.
    This page is also the GitHub Release body (`release-notes` renders it).
 3. Run `pnpm doc:build` (heavy). Its changelog generator in
-   `doc/zfb.config.ts` writes `packages/circuit-doc/CHANGELOG.md` and
+   `doc/zfb.config.ts` writes `packages/model-stage/CHANGELOG.md`,
+   `packages/circuit-doc/CHANGELOG.md` and
    `packages/create-zudo-circuit-doc/CHANGELOG.md`. Verify the selected
    package's generated file includes the new dated entry. Inspect any other
    generated diff before staging.
@@ -192,7 +221,8 @@ Prepare and finish each package separately in the selected order.
 
 Run the runbook's local gate on the prepared tree: `pnpm build` (heavy),
 `pnpm typecheck`, `pnpm test`, `pnpm check:template`, `pnpm release:dry-run`;
-for the runtime also `pnpm verify:pack --fixture empty` and
+for model-stage and the runtime also that package's `check:shape`,
+`pnpm verify:pack --fixture empty` and
 `pnpm verify:pack --fixture minimal` (heavy). For the initializer run
 `pnpm verify:pack --fixture empty --published-runtime` (heavy): it installs the
 template's runtime range from npm, so it runs only after the required runtime
@@ -220,7 +250,8 @@ commit. Never tag a SHA whose CI did not pass.
 ## 5. Tag, publish, verify (release coordinator)
 
 The tag is created by `.github/workflows/release-coordinator.yml` on `main`,
-never by this skill. Inputs: `package` (`runtime`/`initializer`), `version`,
+never by this skill. Inputs: `package`
+(`model-stage`/`runtime`/`initializer`), `version`,
 `sha` = `BUMP_SHA` (full 40 characters), `dry_run`, `allow_older_sha`
 (leave false). publishing.md ("Release coordinator") lists every check and
 action.
@@ -248,12 +279,14 @@ action.
    Read back the coordinator run and the publisher run URL. A red run is not
    evidence of absence: go to [Failure recovery](#failure-recovery).
 3. Verify with `node scripts/release.mjs status --package <p> --version <v>`.
-   It must show `npm: "present"`, a non-null `trustedPublisher`, a GitHub
+   It must show `npm: "present"`, a non-null `trustedPublisher` (null only for
+   a first version the owner published by hand), a GitHub
    Release URL, and `missing: []`. Report the npm URL, the coordinator and
    publish run URLs, and the GitHub Release URL. In a combined run, start the
-   initializer only after this; the coordinator refuses an initializer whose
-   runtime release is incomplete. If the runtime does not reach npm, stop and
-   report why; the initializer can be released later with
+   next package only after this; the coordinator refuses a runtime whose
+   model-stage release is incomplete and an initializer whose runtime release is
+   incomplete. If a package does not reach npm, stop and report why; the later
+   ones can be released afterwards with `/l-make-release runtime` or
    `/l-make-release initializer`.
 
 A tag the coordinator could not create (403 or another error) is reported in
@@ -267,7 +300,7 @@ After a package's first release is live, make a **separate docs commit** on
 `main` updating the unpublished-status notice in
 `doc/src/content/docs/getting-started/create-a-project.mdx` and any other
 content that says a package is not published. Keep the status accurate while
-the other package remains unpublished. Once the initializer is live, replace
+another package remains unpublished. Once the initializer is live, replace
 its unpublished notice with the working `pnpm create zudo-circuit-doc`
 instructions. Run the relevant docs check and push the docs commit. Do this
 only after publication, never in a release commit.
