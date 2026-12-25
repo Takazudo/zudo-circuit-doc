@@ -3,7 +3,7 @@ import { batch, computed, signal, type Scope, type ReadonlySignal, type Signal }
 import { definitionForModel, parseStageDefinition, type LayerMode, type StageDefinition } from "../../stage/definition.ts";
 import type { LayerNode } from "../../stage/layers.ts";
 import type { Stage, StageMeasurement, StageOptions, StagePart } from "../../stage/runtime/create-stage.ts";
-import { applyScene, decodeState, encodeState, initialState, layerMode, type StageState } from "../../stage/state.ts";
+import { applyScene, decodeState, encodeState, initialState, layerMode, type StageLook, type StageState } from "../../stage/state.ts";
 import type { CameraPose } from "../../stage/views.ts";
 import type { StageStrings } from "./strings.ts";
 
@@ -21,6 +21,8 @@ export type StageControllerOptions = {
 
 /** What a scene arranges; changing any of it means the scene is no longer shown. */
 const ARRANGEMENT = ["layers", "isolate", "hiddenParts", "filtersOff", "explode", "section"] as const;
+
+const lookOf = ({ shading, projection, background }: StageLook): StageLook => ({ shading, projection, background });
 
 /** Signals the controls bind to, and the only code that talks to the engine. */
 export class StageController {
@@ -41,7 +43,9 @@ export class StageController {
   inset: () => number = () => 0;
 
   private stage: Stage | null = null;
-  private start: { readonly state: StageState; readonly scene: string | null } | null = null;
+  private start: { readonly state: StageState; readonly scene: string | null; readonly look: StageLook } | null = null;
+  /** The look outside scenes: the page's own, then whatever the reader picks. */
+  private look: StageLook | null = null;
   private attempt: AbortController | null = null;
   private noticeTimer = 0;
   private readonly options: StageControllerOptions;
@@ -85,11 +89,12 @@ export class StageController {
       const linked = new URL(location.href).searchParams.get(this.linkKey);
       const scene = definition.scenes?.find((entry) => entry.id === this.options.scene) ?? (this.options.scene === undefined ? definition.scenes?.[0] : undefined);
       const base = initialState(this.options.background === undefined ? definition : { ...definition, background: this.options.background });
-      const start = { state: scene === undefined ? base : applyScene(base, definition, scene), scene: scene?.id ?? null };
+      const start = { state: scene === undefined ? base : applyScene(base, definition, scene, base), scene: scene?.id ?? null, look: lookOf(base) };
       const restored = linked === null ? null : decodeState(linked, definition);
       // A retry keeps what the reader had arranged.
       const state = this.start === null ? restored?.state ?? start.state : this.state.value;
       this.start = start;
+      this.look ??= start.look;
       const options: StageOptions = {
         definition: scene?.view === undefined ? definition : { ...definition, view: scene.view },
         state,
@@ -166,6 +171,7 @@ export class StageController {
 
   update(patch: Partial<StageState>): void {
     const rearranged = ARRANGEMENT.some((key) => key in patch);
+    if (this.look !== null) this.look = lookOf({ ...this.look, ...patch });
     this.commit({ ...this.state.value, ...patch }, rearranged ? null : this.scene.value);
   }
 
@@ -173,18 +179,22 @@ export class StageController {
     const definition = this.definition.value;
     const scene = definition?.scenes?.find((entry) => entry.id === id);
     if (definition === null || scene === undefined) return;
-    this.commit(applyScene(this.state.value, definition, scene), id);
-    if (scene.view === undefined) this.stage?.fit();
-    else this.stage?.goTo(scene.view);
+    this.commit(applyScene(this.state.value, definition, scene, this.look ?? undefined), id);
+    this.goToScene(id);
   }
 
   reset(): void {
     if (this.start === null) return;
-    const { state, scene } = this.start;
+    const { state, scene, look } = this.start;
+    this.look = look;
     this.commit(state, scene);
     this.setMeasuring(false);
+    this.goToScene(scene);
+  }
+
+  private goToScene(id: string | null): void {
     const definition = this.definition.value;
-    this.stage?.goTo(definition?.scenes?.find((entry) => entry.id === scene)?.view ?? definition?.view ?? "iso");
+    this.stage?.goTo(definition?.scenes?.find((entry) => entry.id === id)?.view ?? definition?.view ?? "iso");
   }
 
   setLayer(id: string, mode: LayerMode): void {

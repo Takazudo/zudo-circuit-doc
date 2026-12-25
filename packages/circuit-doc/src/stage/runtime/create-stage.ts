@@ -96,6 +96,8 @@ export type Stage = {
 
 const FOV = 28;
 const FIT_MARGIN = 1.1;
+/** Leaves room for the dimension lines and their labels outside the model. */
+const DIMENSION_MARGIN = 1.26;
 const TWEEN_MS = 520;
 const EDGE_ANGLE = 28;
 
@@ -307,7 +309,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     placePieces(state.explode);
     const box = visibleBounds(part);
     placePieces(explode);
-    const margin = part === undefined ? FIT_MARGIN : 2.4;
+    const margin = part !== undefined ? 2.4 : state.dimensions ? DIMENSION_MARGIN : FIT_MARGIN;
     return {
       ...angles,
       target: box.getCenter(new Vector3()).toArray(),

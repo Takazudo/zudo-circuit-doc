@@ -41,8 +41,14 @@ export function initialState(definition: StageDefinition): StageState {
   };
 }
 
-/** A scene resets what is shown; it keeps display preferences it does not name. */
-export function applyScene(state: StageState, definition: StageDefinition, scene: StageScene): StageState {
+/** How the model is drawn, as opposed to what of it is shown. */
+export type StageLook = Pick<StageState, "shading" | "projection" | "background">;
+
+/**
+ * A scene replaces what is shown. Its look lasts only as long as the scene:
+ * whatever it does not name comes from `look`, never from the scene before.
+ */
+export function applyScene(state: StageState, definition: StageDefinition, scene: StageScene, look: StageLook = initialState(definition)): StageState {
   const base = initialState(definition);
   return {
     ...state,
@@ -55,9 +61,9 @@ export function applyScene(state: StageState, definition: StageDefinition, scene
     selected: scene.selected ?? null,
     dimensions: scene.dimensions ?? false,
     notes: scene.notes ?? false,
-    shading: scene.shading ?? state.shading,
-    projection: scene.projection ?? state.projection,
-    background: scene.background ?? state.background,
+    shading: scene.shading ?? look.shading,
+    projection: scene.projection ?? look.projection,
+    background: scene.background ?? look.background,
   };
 }
 

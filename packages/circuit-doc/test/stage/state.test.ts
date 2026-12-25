@@ -40,9 +40,15 @@ describe("resolvePieceMode", () => {
 });
 
 describe("scenes and links", () => {
-  it("replaces the arrangement but keeps the reader's display choices", () => {
-    const before = { ...start, explode: 0.4, hiddenParts: ["U1"], background: "black" };
-    const after = applyScene(before, definition, { id: "s", label: "S", layers: { case: "hide" } });
+  it("ends a scene's own look with the scene", () => {
+    const drawing = applyScene(start, definition, { id: "d", label: "D", shading: "technical", projection: "orthographic", background: "white" });
+    assert.deepEqual([drawing.shading, drawing.projection, drawing.background], ["technical", "orthographic", "white"]);
+    assert.deepEqual(applyScene(drawing, definition, { id: "s", label: "S" }), start);
+  });
+
+  it("replaces the arrangement but keeps the reader's look", () => {
+    const before = { ...start, explode: 0.4, hiddenParts: ["U1"] };
+    const after = applyScene(before, definition, { id: "s", label: "S", layers: { case: "hide" } }, { ...start, background: "black" });
     assert.deepEqual([after.explode, after.hiddenParts, after.background, after.layers], [0, [], "black", { case: "hide" }]);
   });
 
