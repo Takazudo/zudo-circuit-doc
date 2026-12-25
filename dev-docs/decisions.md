@@ -650,12 +650,13 @@ No test, scanner policy, canary, frozen corpus or generated evidence is weakened
 
 ## ADR-030 — ModelStage, one 3D preview base
 
-The tzdm modules, zudo-pd, zudo-case and zzmod each grew their own three.js
-viewer. `ModelStage` collects what they share so that a new preview is data, not
-code. It is new and does not replace `PackageModelViewer`: generated records and
+Several projects had each grown their own three.js viewer. `ModelStage` collects
+what such viewers share so that a new preview is data, not code. It is new and does not replace `PackageModelViewer`: generated records and
 their publication checks are unchanged.
 
 Three layers, each usable without the one above it:
+
+Paths are in `packages/model-stage` since the split in ADR-031.
 
 - `src/stage/*.ts` holds the definition, layer index, state and views. It imports
   no three.js, so the page shell, generators and tests can use it.
@@ -673,5 +674,41 @@ Section faces are drawn by hatching back faces instead of building cap geometry.
 That is cheap enough to drag, and wrong only for open meshes.
 
 `doc/public/models/demo-module.*` comes from
-`packages/circuit-doc/scripts/build-stage-demo.mjs`. The model is made up, so
+`packages/model-stage/scripts/build-stage-demo.mjs`. The model is made up, so
 the site carries no project's CAD.
+
+## ADR-031 — ModelStage in its own package
+
+`@takazudo/zudo-model-stage` (`packages/model-stage`) holds ModelStage. It has no
+circuit code, and sites without circuit docs want the preview too. Nothing had
+been released, so there is no compatibility layer: `@takazudo/zudo-circuit-doc`
+never published a `./stage` export and does not have one.
+
+- **Dependency direction.** The runtime depends on model-stage with
+  `workspace:^`; model-stage imports nothing from the runtime. The runtime
+  re-exports the component through `./ui` and `./mdx-extras`, imports the island
+  registration from its own `./islands`, and imports the stylesheet from its
+  `styles.css`, so a host that installs only the runtime needs no extra setup.
+- **`.` stays free of three.js**, and `./engine` holds `createStage`. A test walks
+  the import graph. A generator or a page shell can read a definition without
+  paying for the renderer.
+- **three is an exact dependency (0.187.0).** Hosts may pass their own three.js
+  objects to the engine, and two copies of three.js do not recognise each other.
+- **`@takazudo/zfb` is an optional peer (`^10.0.1`).** Only `./component`,
+  `./islands` and `./mount` need it. The standalone build bundles what it uses.
+- **`./mount` uses zfb's client `mount()`.** That call validates a server-rendered
+  handshake, so `mountModelStage` writes the same attributes on a container it
+  owns and removes them once mounted. The component sets `displayName` because
+  minifiers change function names and zfb compares them.
+- **`./standalone/*` is prebuilt browser ESM** with code splitting. The engine
+  chunk is found by relative URL, so the folder can be copied anywhere.
+- **Default tokens are a separate stylesheet.** `tokens.css` defines the host
+  tokens in a cascade layer. `styles.css` does not import it, so a zudo-doc site
+  keeps its own theme.
+- **Release order is model-stage, runtime, initializer.** The runtime gate requires
+  the model-stage version at that commit to be on npm, tagged and released on
+  GitHub. The first publish is manual; see [publishing](./publishing.md).
+
+Until the first publish, a consumer of packed tarballs needs a pnpm override for
+`@takazudo/zudo-model-stage`. `scripts/verify-pack.mjs` adds it to every local
+flow, and `--published-runtime` still installs from the registry only.

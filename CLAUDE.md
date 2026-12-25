@@ -1,12 +1,13 @@
 # CLAUDE.md — zudo-circuit-doc monorepo
 
-Development guide for agents working in this repository. This is the **monorepo** that builds `create-zudo-circuit-doc` and `@takazudo/zudo-circuit-doc`; it is not a generated circuit project (see `circuit/WORKFLOW.md` inside a *generated* project for that agent workflow).
+Development guide for agents working in this repository. This is the **monorepo** that builds `create-zudo-circuit-doc`, `@takazudo/zudo-circuit-doc` and `@takazudo/zudo-model-stage`; it is not a generated circuit project (see `circuit/WORKFLOW.md` inside a *generated* project for that agent workflow).
 
 ## Layout
 
 ```
 packages/
   circuit-doc/               @takazudo/zudo-circuit-doc — the runtime package
+  model-stage/               @takazudo/zudo-model-stage — the 3D preview; must import nothing from circuit-doc (ADR-031)
   create-zudo-circuit-doc/   the initializer CLI
 examples/                    fixture hosts consumed by CI (empty, minimal)
 fixtures/led/                pinned zudo-led-lamp regression corpus (not a workspace member)

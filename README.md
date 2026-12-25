@@ -8,11 +8,12 @@ its documentation.
 [![npm: @takazudo/zudo-circuit-doc](https://img.shields.io/npm/v/@takazudo/zudo-circuit-doc?label=%40takazudo%2Fzudo-circuit-doc)](https://www.npmjs.com/package/@takazudo/zudo-circuit-doc)
 [![npm: create-zudo-circuit-doc](https://img.shields.io/npm/v/create-zudo-circuit-doc?label=create-zudo-circuit-doc)](https://www.npmjs.com/package/create-zudo-circuit-doc)
 
-zudo-circuit-doc has two parts, following the same initializer/runtime split as
+zudo-circuit-doc has three packages. The first two follow the same initializer/runtime split as
 [zudo-sg](https://github.com/Takazudo/zudo-sg):
 
 - **[`create-zudo-circuit-doc`](https://www.npmjs.com/package/create-zudo-circuit-doc)** creates a new circuit project.
 - **[`@takazudo/zudo-circuit-doc`](https://www.npmjs.com/package/@takazudo/zudo-circuit-doc)** is the runtime the project depends on: its commands, evidence checks and component pages.
+- **[`@takazudo/zudo-model-stage`](./packages/model-stage)** is the interactive 3D preview inside the runtime. It has no circuit code and also works alone, in any zfb site or in plain HTML. It is not on npm yet.
 
 A new project opens as useful documentation before it contains any component, board, KiCad file
 or firmware. It gives you a project brief, an agent workflow, an initially empty component
@@ -44,11 +45,12 @@ write the project brief, and add a component once you know its exact part number
 
 ## Developing this repository
 
-This is the monorepo that builds both packages.
+This is the monorepo that builds all three packages.
 
 ```
 packages/
   circuit-doc/               @takazudo/zudo-circuit-doc — the runtime package
+  model-stage/               @takazudo/zudo-model-stage — the 3D preview the runtime depends on
   create-zudo-circuit-doc/   the initializer CLI
 examples/                    fixture hosts consumed by CI
 fixtures/                    pinned regression corpora, not workspace members

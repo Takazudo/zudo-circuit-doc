@@ -13,6 +13,20 @@ change what it stands on.
 It is separate from `PackageModelViewer`, which stays the small viewer on generated component
 records.
 
+## Where it comes from
+
+`<ModelStage>` lives in its own package, `@takazudo/zudo-model-stage`. It contains no circuit code.
+
+- **In a zudo-circuit-doc project** it is already installed, registered and styled. Write
+  `<ModelStage>` in a page and skip the setup sections below.
+- **In another zfb or zudo-doc site**, see [Use it in a zfb site](#use-it-in-a-zfb-site).
+- **Anywhere else**, see [Use it in plain HTML](#use-it-in-plain-html).
+
+:::note
+`@takazudo/zudo-model-stage` is not on npm yet, and `<ModelStage>` has not been part of a released
+`@takazudo/zudo-circuit-doc`. The install commands on this page work after the first release.
+:::
+
 ## Show one model file
 
 Name a `.glb`, `.stl` or `.wrl` file under `public/`. Every top-level node becomes a layer, and
@@ -31,7 +45,7 @@ Name a `.glb`, `.stl` or `.wrl` file under `public/`. Every top-level node becom
 | `height` | `36rem` | Any CSS length |
 | `scene` | the first scene | Scene to start in |
 | `background` | `auto` | `auto` follows the page theme; or `paper`, `white`, `slate`, `warm`, `graphite`, `blueprint`, `black`, `#rrggbb` |
-| `load` | `visible` | `click` downloads nothing until the reader asks |
+| `load` | `visible` | `visible` loads when the view scrolls near; `click` downloads nothing until the reader asks |
 | `lang` | `en` | Language of the controls, `en` or `ja` |
 
 ## Describe an assembly
@@ -116,14 +130,86 @@ labels to a `part` or to a point (`at`).
 
 Without JavaScript or WebGL the title and the model link remain.
 
-## Build your own controls
+## Use it in a zfb site
 
-`@takazudo/zudo-circuit-doc/stage` exports the stage without the panel and toolbar. `createStage`
-draws a definition and a state into an element; `setState` moves it to the next one. A source
-without a `url` takes a three.js object from `objects`, for geometry a page generates.
+The site needs `@takazudo/zfb` 10. Install the package (not on npm yet):
+
+```sh
+pnpm add @takazudo/zudo-model-stage
+```
+
+Register the island from a module under `pages/`, so that zfb's scanner finds it, and import that
+module from your page or layout:
 
 ```ts
-import { createStage, initialState, parseStageDefinition } from "@takazudo/zudo-circuit-doc/stage";
+// pages/lib/_model-stage-islands.ts
+import "@takazudo/zudo-model-stage/islands";
+```
+
+Add the styles to the site's stylesheet. A zudo-doc site already defines the colours and sizes they
+use; a site without zudo-doc also imports the defaults:
+
+```css
+@import "@takazudo/zudo-model-stage/styles.css";
+@import "@takazudo/zudo-model-stage/tokens.css"; /* only without zudo-doc */
+```
+
+Then use the component, or register it for MDX pages. In a zudo-doc site, that is `mdxExtras` in
+`src/chrome-bindings.tsx`:
+
+```tsx
+import { ModelStage } from "@takazudo/zudo-model-stage/component";
+
+export const chromeBindings = defineChromeBindings({ mdxExtras: { ModelStage } });
+```
+
+## Use it in plain HTML
+
+The package's `standalone/` folder is a finished browser build with three.js inside. Copy the whole
+folder to any web server; it needs no build step. Until the package is on npm, build it from a
+checkout with `pnpm --filter @takazudo/zudo-model-stage build`.
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./standalone/model-stage.css" />
+  </head>
+  <body>
+    <div id="viewer"></div>
+    <script type="module">
+      import { mountModelStage } from "./standalone/model-stage.js";
+
+      const viewer = mountModelStage(document.querySelector("#viewer"), {
+        src: "./enclosure.glb",
+        title: "Enclosure",
+      });
+    </script>
+  </body>
+</html>
+```
+
+`mountModelStage` takes the props in the table above. `viewer.dispose()` releases the WebGL context
+and empties the element, which can then be mounted again. The viewer follows the system's light or
+dark setting; `data-theme="light"` or `data-theme="dark"` on `<html>` fixes one. Open the page
+through a web server, because browsers refuse module scripts from `file:` URLs.
+
+A page with its own bundler imports the same function from `@takazudo/zudo-model-stage/mount`, with
+`@takazudo/zfb` installed and the two stylesheets imported.
+
+## Build your own controls
+
+`@takazudo/zudo-model-stage/engine` draws without the panel and toolbar. `createStage` puts a
+definition and a state into an element; `setState` moves it to the next one. The package root holds
+the data side (definition, state, views, backgrounds) and never loads three.js, so generators and
+tests can import it. A project that uses either directly should list the package in its own
+dependencies.
+
+```ts
+import { initialState, parseStageDefinition } from "@takazudo/zudo-model-stage";
+import { createStage } from "@takazudo/zudo-model-stage/engine";
 
 const definition = parseStageDefinition(json);
 let state = initialState(definition);
@@ -131,7 +217,12 @@ const stage = await createStage(element, { definition, state });
 
 stage.setState((state = { ...state, explode: 1 }));
 stage.goTo("front");
+stage.dispose();
 ```
+
+A source without a `url` takes a three.js object from `objects`, for geometry a page generates. Such
+a page must resolve the same three.js version as the package, exactly `0.187.0`: two copies do not
+recognise each other's objects.
 
 Sections paint a hatch where a solid is cut, which needs closed meshes: an open surface shows its
 inside instead.
