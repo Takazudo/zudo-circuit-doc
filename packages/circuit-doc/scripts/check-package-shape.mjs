@@ -37,7 +37,7 @@ const REQUIRED_FILES = [
 const REQUIRED_PATHS = ["styles.css", "lib/islands.d.ts"];
 // Island roots are the modules wrapped in `<Island>`; helpers the roots import
 // (viewer-runtime, viewer-state) are plain modules and carry no directive.
-const ISLAND_ROOTS = ["footprint-preview-island.js", "model-stage-island.js", "package-model-viewer-island.js", "preview-enlarge-dialog.js"];
+const ISLAND_ROOTS = ["footprint-preview-island.js", "package-model-viewer-island.js", "preview-enlarge-dialog.js"];
 
 const errors = [];
 

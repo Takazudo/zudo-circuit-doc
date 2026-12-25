@@ -95,7 +95,7 @@ export async function launchChrome(bin: string): Promise<ChromeSession> {
     if (page?.webSocketDebuggerUrl === undefined) throw new Error("Chrome page target was not available");
     cdp = await connectCdp(page.webSocketDebuggerUrl);
     await cdp.send("Page.enable");
-    // Background rAF/timer throttling in headless made the idle assertion flaky; this matches the legacy zudo-pd harness (#108).
+    // Background rAF/timer throttling in headless makes the idle assertion flaky (#108).
     await cdp.send("Page.bringToFront");
     await cdp.send("Runtime.enable");
     await cdp.send("Network.enable");

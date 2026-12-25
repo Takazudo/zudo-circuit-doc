@@ -375,7 +375,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   }
 
   // Depth precision goes to the model: a fixed near and far makes copper and
-  // mask, tens of micrometres apart, flicker (learned in zudo-pd's preview).
+  // mask, tens of micrometres apart, flicker.
   function fitClipping(): void {
     camera.updateMatrixWorld();
     let near = Infinity;

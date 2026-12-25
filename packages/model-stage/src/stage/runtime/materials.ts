@@ -60,7 +60,7 @@ function inject(material: Material, key: string, code: string, uniforms: Record<
 function standardMaterial(source: Material): MeshStandardMaterial {
   if ((source as MeshStandardMaterial).isMeshStandardMaterial === true) return source as MeshStandardMaterial;
   // WRL materials are Phong and say nothing about metal. Bright neutral greys in
-  // package models are almost always plated pins (heuristic from zudo-pd).
+  // package models are almost always plated pins.
   const phong = source as MeshPhongMaterial;
   const color = phong.color ?? new Color("#8b9096");
   const { r, g, b } = color;

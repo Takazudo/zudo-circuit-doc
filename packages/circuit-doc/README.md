@@ -13,11 +13,16 @@ The runtime package for `create-zudo-circuit-doc` projects: a circuit-developmen
 | `@takazudo/zudo-circuit-doc/ui` | MDX UI components |
 | `@takazudo/zudo-circuit-doc/mdx-extras` | zfb `mdxExtras` seam |
 | `@takazudo/zudo-circuit-doc/islands` | hydration islands seed |
-| `@takazudo/zudo-circuit-doc/stage` | the 3D stage behind `ModelStage`, without its controls |
 | `@takazudo/zudo-circuit-doc/descriptors` | evidence descriptors |
 | `@takazudo/zudo-circuit-doc/styles.css` | package styles |
 
 The CLI is exposed as the `zudo-circuit-doc` binary.
+
+`<ModelStage>`, the 3D preview, comes from
+[`@takazudo/zudo-model-stage`](https://github.com/Takazudo/zudo-circuit-doc/tree/main/packages/model-stage),
+a regular dependency. The entry points above already include its component, island and styles, so a
+host needs no extra setup. Import that package directly to use the 3D engine or its plain-HTML
+build.
 
 ## Build output
 

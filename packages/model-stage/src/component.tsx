@@ -2,8 +2,8 @@
 /** @jsxImportSource @takazudo/zfb/zudo-react */
 
 import { Island } from "@takazudo/zfb";
-import { ModelStageIsland } from "../islands/model-stage-island.tsx";
-import type { StageDefinition } from "../stage/definition.ts";
+import { ModelStageIsland } from "./islands/model-stage-island.tsx";
+import type { StageDefinition } from "./stage/definition.ts";
 
 export type ModelStageProps = {
   /** A model file (`.glb`, `.stl`, `.wrl`) or a stage definition (`.json`). */

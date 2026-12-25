@@ -1,0 +1,37 @@
+/* @takazudo/zudo-model-stage — values for the host tokens styles.css reads, for
+   pages without zudo-doc. They sit in a cascade layer, so a page's own unlayered
+   tokens win. Like the viewer, they follow `data-theme="light|dark"` on <html>,
+   and the system's preference without it. */
+@layer zudo-model-stage-tokens {
+  :root {
+    --color-bg: #fbfbfa;
+    --color-fg: #202226;
+    --color-muted: #63676e;
+    --color-surface: #ececea;
+    --color-accent: #2563c9;
+    --radius-lg: 0.5rem;
+    --text-caption: 0.875rem;
+    --z-index-local-1: 1;
+    --z-index-local-2: 2;
+    --z-index-local-3: 3;
+    --z-index-modal: 1000;
+  }
+
+  :root[data-theme="dark"] {
+    --color-bg: #1b1d20;
+    --color-fg: #e4e5e7;
+    --color-muted: #9ca1a9;
+    --color-surface: #2a2d32;
+    --color-accent: #7aa7f7;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"], [data-theme="dark"]) {
+      --color-bg: #1b1d20;
+      --color-fg: #e4e5e7;
+      --color-muted: #9ca1a9;
+      --color-surface: #2a2d32;
+      --color-accent: #7aa7f7;
+    }
+  }
+}

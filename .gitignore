@@ -6,6 +6,8 @@ dist
 # workspace-package dirs named "dist"). Anchored: examples/empty/doc/pages/lib
 # is authored source and must stay tracked.
 packages/circuit-doc/lib/
+packages/model-stage/lib/
+packages/model-stage/standalone/
 .zfb
 .zfb-build/
 .zudo-doc/

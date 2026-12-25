@@ -39,10 +39,6 @@
       "types": "./lib/islands.d.ts",
       "default": "./lib/islands.js"
     },
-    "./stage": {
-      "types": "./lib/stage/index.d.ts",
-      "default": "./lib/stage/index.js"
-    },
     "./descriptors": {
       "types": "./lib/core/descriptors.d.ts",
       "default": "./lib/core/descriptors.js"
@@ -76,6 +72,7 @@
     "check:core-provenance": "node scripts/check-core-provenance.mjs"
   },
   "dependencies": {
+    "@takazudo/zudo-model-stage": "workspace:^",
     "mdast-util-to-markdown": "2.1.2",
     "mdast-util-mdx": "3.0.0",
     "mdast-util-gfm-table": "2.0.0",

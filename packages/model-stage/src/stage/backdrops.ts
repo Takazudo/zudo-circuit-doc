@@ -1,5 +1,5 @@
 // One definition drives both the WebGL background and the CSS swatch, so the
-// picker cannot drift from the stage (idea from zzmod's stage-backdrops.ts).
+// picker cannot drift from the stage.
 
 export type StageBackdrop = {
   readonly id: string;

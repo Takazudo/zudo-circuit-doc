@@ -21,7 +21,11 @@ export type ModelStageIslandProps = {
   readonly height: string;
   readonly scene?: string;
   readonly background?: string;
-  readonly load: "visible" | "click";
+  /**
+   * `visible` starts at once: zfb hydrates the island only when it is in view.
+   * `in-view` is for ./mount, which has no such gate, and waits here instead.
+   */
+  readonly load: "visible" | "in-view" | "click";
   readonly lang?: string;
 };
 
@@ -93,9 +97,21 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     document.addEventListener("pointerdown", onPress, true);
     const onFullscreen = (): void => { isExpanded.value = document.fullscreenElement === root; };
     document.addEventListener("fullscreenchange", onFullscreen);
-    if (props.load === "click") stage.phase.value = "idle";
-    else start();
+    const arrival = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      arrival.disconnect();
+      start();
+    }, { rootMargin: "200px" });
+    if (props.load === "click") {
+      stage.phase.value = "idle";
+    } else if (props.load === "in-view") {
+      stage.phase.value = "loading";
+      arrival.observe(host);
+    } else {
+      start();
+    }
     return () => {
+      arrival.disconnect();
       themes.disconnect();
       system.removeEventListener("change", onSystem);
       document.removeEventListener("pointerdown", onPress, true);

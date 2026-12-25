@@ -140,6 +140,9 @@ importers:
 
   packages/circuit-doc:
     dependencies:
+      '@takazudo/zudo-model-stage':
+        specifier: workspace:^
+        version: link:../model-stage
       mdast-util-gfm-table:
         specifier: 2.0.0
         version: 2.0.0
@@ -180,6 +183,28 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.4
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+
+  packages/model-stage:
+    dependencies:
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@takazudo/zfb':
+        specifier: 10.0.1
+        version: 10.0.1
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.4
+      '@types/three':
+        specifier: 0.187.0
+        version: 0.187.0
+      esbuild:
+        specifier: ^0.28.0
+        version: 0.28.2
       typescript:
         specifier: 7.1.2
         version: 7.1.2

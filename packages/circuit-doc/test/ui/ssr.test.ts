@@ -196,18 +196,10 @@ describe("ComponentReferences long package identity", () => {
   });
 });
 
-describe("ModelStage SSR", () => {
-  it("renders a titled shell with the model link and no viewer controls to focus", () => {
+describe("ModelStage through the runtime package", () => {
+  it("server-renders the model-stage package's island from ./ui", () => {
     const html = renderToString(h(ui.ModelStage, { src: "/models/part.glb", title: "Part", id: "part" }));
+    assert.match(html, /data-zfb-island="ModelStageIsland"(?:\s|>)/u);
     assert.match(html, /<figure id="part" class="zcd-stage"/u);
-    assert.match(html, /zcd-stage__title">(?:<!--[^>]*-->)?Part</u);
-    assert.match(html, /<a href="\/models\/part.glb">Open model file<\/a>/u);
-    assert.match(html, /needs JavaScript and WebGL/u);
-    assert.match(html, /role="toolbar"[^>]*\binert\b/u);
-  });
-
-  it("speaks Japanese when asked", () => {
-    const html = renderToString(h(ui.ModelStage, { src: "/a.stage.json", lang: "ja" }));
-    assert.match(html, /JavaScriptとWebGLが必要です/u);
   });
 });
