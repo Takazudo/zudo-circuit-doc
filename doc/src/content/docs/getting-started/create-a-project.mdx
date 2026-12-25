@@ -21,35 +21,40 @@ For names, agent choices, and other options, see the
 
 ## From source
 
-To try changes that are not on npm yet, build and pack both packages from a checkout of
+To try changes that are not on npm yet, build and pack all three packages from a checkout of
 [Takazudo/zudo-circuit-doc](https://github.com/Takazudo/zudo-circuit-doc). Run these commands
 from the repository root:
 
 ```sh
 corepack pnpm install
 mkdir -p /tmp/zudo-circuit-doc-tarballs
-corepack pnpm --filter @takazudo/zudo-circuit-doc build
+corepack pnpm build
+corepack pnpm --filter @takazudo/zudo-model-stage pack --pack-destination /tmp/zudo-circuit-doc-tarballs
 corepack pnpm --filter @takazudo/zudo-circuit-doc pack --pack-destination /tmp/zudo-circuit-doc-tarballs
-corepack pnpm --filter create-zudo-circuit-doc build
 corepack pnpm --filter create-zudo-circuit-doc pack --pack-destination /tmp/zudo-circuit-doc-tarballs
 ```
 
-This creates `takazudo-zudo-circuit-doc-0.1.0.tgz` and
-`create-zudo-circuit-doc-0.1.0.tgz` in the scratch directory. From **outside** the
-repository, run:
+This creates one `.tgz` file per package in the scratch directory, named with its version. Use the
+names you see there in the commands below. From **outside** the repository, run:
 
 ```sh
-pnpm dlx /tmp/zudo-circuit-doc-tarballs/create-zudo-circuit-doc-0.1.0.tgz my-circuit \
-  --name my-circuit --title "My Circuit" --no-git \
-  --runtime-spec file:/tmp/zudo-circuit-doc-tarballs/takazudo-zudo-circuit-doc-0.1.0.tgz
+pnpm dlx /tmp/zudo-circuit-doc-tarballs/create-zudo-circuit-doc-0.2.4.tgz my-circuit \
+  --name my-circuit --title "My Circuit" --no-git --no-install \
+  --runtime-spec file:/tmp/zudo-circuit-doc-tarballs/takazudo-zudo-circuit-doc-0.6.0.tgz
 cd my-circuit
+cat >> pnpm-workspace.yaml <<'YAML'
+overrides:
+  "@takazudo/zudo-model-stage": "file:/tmp/zudo-circuit-doc-tarballs/takazudo-zudo-model-stage-0.1.0.tgz"
+YAML
+pnpm install
 pnpm circuit:doctor
 pnpm dev
 ```
 
 The absolute `file:` path makes the initializer write the local runtime tarball into both the
-root `package.json` and `doc/package.json`. The default `--install` option runs `pnpm install`
-as part of project creation, so there is no separate install step. The example uses `--no-git`
+root `package.json` and `doc/package.json`. The runtime depends on
+`@takazudo/zudo-model-stage`, which is not on npm yet, so the override points it at the local
+tarball; `--no-install` leaves time to add it before `pnpm install`. The example uses `--no-git`
 so a temporary trial does not create a commit; omit it if you want the initial commit.
 
 `pnpm circuit:doctor` should report `node`, `config`, and `python` as `ok`. Optional tools may

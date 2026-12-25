@@ -296,6 +296,18 @@ export async function installLocalTarball(hostDir, tarball, manifestRelativePath
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
+/**
+ * Resolve a transitive dependency from a local tarball through a pnpm override
+ * in the consumer's pnpm-workspace.yaml, for packages npm does not have yet.
+ * The path is absolute, so a copy of the consumer keeps working.
+ */
+export async function overrideWithTarball(hostDir, packageName, tarball) {
+  const file = path.join(hostDir, "pnpm-workspace.yaml");
+  const text = await readFile(file, "utf8");
+  assert(!/^overrides:/mu.test(text), `${file} already has overrides`);
+  await writeFile(file, `${text.trimEnd()}\noverrides:\n  ${JSON.stringify(packageName)}: ${JSON.stringify(`file:${tarball}`)}\n`);
+}
+
 /** Writes a tiny executable shell script at `<dir>/<name>` (used for shimmed-PATH scenarios). */
 export function writeShim(dir, name, script) {
   mkdirSync(dir, { recursive: true });

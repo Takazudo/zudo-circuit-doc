@@ -18,6 +18,12 @@ The runtime package for `create-zudo-circuit-doc` projects: a circuit-developmen
 
 The CLI is exposed as the `zudo-circuit-doc` binary.
 
+`<ModelStage>`, the 3D preview, comes from
+[`@takazudo/zudo-model-stage`](https://github.com/Takazudo/zudo-circuit-doc/tree/main/packages/model-stage),
+a regular dependency. The entry points above already include its component, island and styles, so a
+host needs no extra setup. Import that package directly to use the 3D engine or its plain-HTML
+build.
+
 ## Build output
 
 `pnpm build` emits to `lib/`, not the conventional `dist/` — zfb 2.21.0's workspace-package

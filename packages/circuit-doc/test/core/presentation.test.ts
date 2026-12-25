@@ -24,7 +24,7 @@ import { renderIntegration } from "../../src/core/render/integration.ts";
 import { renderRecord } from "../../src/core/render/record.ts";
 import { buildRecordIndex } from "../../src/core/render/shared.ts";
 import { FIXTURE_IDS, fixtureModel } from "../fixtures/view-model-fixtures.ts";
-import { bundleForSsr } from "../ui/bundle.ts";
+import { AUTHORED_ONLY_COMPONENTS, bundleForSsr } from "../ui/bundle.ts";
 
 /** Names bound by the host rather than by this project. */
 const PACKAGE_GLOBAL_COMPONENTS: readonly string[] = ["CategoryNav"];
@@ -93,8 +93,9 @@ describe("host bindings stay in step with the component allow-list", async () =>
     });
   }
 
-  it("registers nothing the generator cannot emit", () => {
+  it("registers nothing the generator cannot emit, except authored-only components", () => {
     for (const name of Object.keys(registry)) {
+      if (AUTHORED_ONLY_COMPONENTS.includes(name)) continue;
       assert.ok(name in ALLOWED_COMPONENT_ATTRIBUTES, `${name} is registered but not on the allow-list`);
     }
   });

@@ -72,6 +72,7 @@
     "check:core-provenance": "node scripts/check-core-provenance.mjs"
   },
   "dependencies": {
+    "@takazudo/zudo-model-stage": "workspace:^",
     "mdast-util-to-markdown": "2.1.2",
     "mdast-util-mdx": "3.0.0",
     "mdast-util-gfm-table": "2.0.0",

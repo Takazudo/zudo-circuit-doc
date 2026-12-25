@@ -9,7 +9,9 @@
 // reachable; the explicit seed keeps discovery independent of that.
 //
 // Keep the list in sync with the `"use client"` roots the MDX components wrap
-// in `<Island>`.
+// in `<Island>`. ModelStage's root belongs to @takazudo/zudo-model-stage, whose
+// own seed module is a package boundary the scanner enters by bare import.
 
 import "./islands/footprint-preview-island.tsx";
 import "./islands/package-model-viewer-island.tsx";
+import "@takazudo/zudo-model-stage/islands";

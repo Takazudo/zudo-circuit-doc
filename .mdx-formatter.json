@@ -4,10 +4,12 @@
     "fixtures/led/expected/**",
     "**/doc/src/content/docs/components/**",
     "_temp-resource/**",
+    "packages/model-stage/CHANGELOG.md",
     "packages/circuit-doc/CHANGELOG.md",
     "packages/create-zudo-circuit-doc/CHANGELOG.md",
     "**/node_modules/**",
     "**/dist/**",
-    "packages/circuit-doc/lib/**"
+    "packages/circuit-doc/lib/**",
+    "packages/model-stage/lib/**"
   ]
 }

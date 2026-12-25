@@ -26,6 +26,7 @@ on:
         description: "Package to release"
         type: choice
         options:
+          - model-stage
           - runtime
           - initializer
         required: true

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { PACKAGES, PACKAGE_NAMES } from "../lib/release-core.mjs";
 import { assertReleaseTag } from "../lib/release-guard.mjs";
 
 describe("release tag guard", () => {
@@ -20,6 +21,17 @@ describe("release tag guard", () => {
       () => assertReleaseTag({ packageName: "initializer", refType: "tag", refName: "v1.2.3", version: "1.2.3" }),
       /initializer release namespace/u,
     );
+  });
+
+  test("each package accepts only its own namespace", () => {
+    for (const owner of PACKAGE_NAMES) {
+      const refName = PACKAGES[owner].tag("1.2.3");
+      for (const packageName of PACKAGE_NAMES) {
+        const guard = () => assertReleaseTag({ packageName, refType: "tag", refName, version: "1.2.3" });
+        if (packageName === owner) assert.equal(guard().tag, refName);
+        else assert.throws(guard, new RegExp(`${packageName} release namespace`, "u"));
+      }
+    }
   });
 
   test("rejects a tag whose version does not match the package manifest", () => {

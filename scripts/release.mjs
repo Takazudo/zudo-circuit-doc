@@ -21,12 +21,14 @@ import {
   COORDINATOR_WORKFLOW,
   INITIALIZER_TEMPLATE_MANIFEST,
   PACKAGES,
+  PACKAGE_NAMES,
   PUBLISH_JOB_NAME,
   REGISTRY,
   REPOSITORY,
   ReleaseError,
   UncertainStateError,
   admitRelease,
+  assessModelStageGate,
   assessRuntimeGate,
   changelogHasEntry,
   changelogToReleaseNotes,
@@ -36,13 +38,17 @@ import {
   planCoordinator,
   resolveExistingTag,
   templateRuntimeRange,
+  classifyMissingPackage,
   classifyRegistryResponse,
   evaluateCiRuns,
   evaluatePublication,
   extractProvenanceStatement,
   findStoredNpmCredentials,
+  firstPublishProblem,
   inspectPackedManifest,
   makeLatestFor,
+  modelStageRequirement,
+  needsPackageLookup,
   packageConfig,
   peelRemoteTag,
   planGithubRelease,
@@ -125,9 +131,9 @@ function registryUrl(selector, suffix = "") {
 }
 
 async function registryState(config, version) {
-  const response = await httpJson(registryUrl(config.selector, `/${version}`), {
-    headers: { Accept: "application/json", "Cache-Control": "no-cache" },
-  });
+  const headers = { Accept: "application/json", "Cache-Control": "no-cache" };
+  const response = await httpJson(registryUrl(config.selector, `/${version}`), { headers });
+  if (needsPackageLookup(response)) return classifyMissingPackage(await httpJson(registryUrl(config.selector), { headers }));
   return classifyRegistryResponse(response, { selector: config.selector, version });
 }
 
@@ -210,16 +216,50 @@ function remoteTag(tag) {
   return peelRemoteTag(result.stdout, tag);
 }
 
+/**
+ * A file at a commit, or null when that commit does not contain it. Unlike
+ * fileAt, a git failure throws, so an unreadable commit never looks like an
+ * older one that has no such file.
+ */
+function fileAtOrMissing(sha, file) {
+  const listed = git(["ls-tree", "--name-only", sha, "--", file], { allowFailure: true });
+  if (listed.status !== 0) throw new UncertainStateError(`Could not read ${file} at ${sha}: ${listed.stderr.trim()}`);
+  return listed.stdout.trim() ? git(["show", `${sha}:${file}`]).stdout : null;
+}
+
 /** Fetch exactly refs/tags/<tag> into a private ref so no local tag is trusted or clobbered. */
 function fetchTagCommit(tag) {
   const privateRef = `refs/release-admission/${tag}`;
-  git(["fetch", "--no-tags", "--depth=1", "origin", `+refs/tags/${tag}:${privateRef}`]);
+  // Limit depth only in a clone that is shallow already (Actions checkouts): in
+  // a full clone, --depth=1 would cut the local history at the tag commit.
+  const shallow = git(["rev-parse", "--is-shallow-repository"]).stdout.trim() === "true";
+  git(["fetch", "--no-tags", ...(shallow ? ["--depth=1"] : []), "origin", `+refs/tags/${tag}:${privateRef}`]);
   return git(["rev-parse", `${privateRef}^{commit}`]).stdout.trim();
 }
 
 function manifestVersionAt(config, sha) {
   const result = git(["show", `${sha}:${config.manifest}`]);
   return JSON.parse(result.stdout).version;
+}
+
+/** Release facts of the model-stage version a runtime commit depends on; null when it predates that package. */
+async function gatherModelStageGate(sha) {
+  const modelStage = PACKAGES["model-stage"];
+  const modelStageText = fileAtOrMissing(sha, modelStage.manifest);
+  const requirement = modelStageRequirement({
+    runtimeManifest: JSON.parse(fileAtOrMissing(sha, PACKAGES.runtime.manifest) ?? "{}"),
+    modelStageManifest: modelStageText ? JSON.parse(modelStageText) : null,
+  });
+  if (!requirement) return null;
+  const version = requirement.modelStageVersion;
+  if (!version) return assessModelStageGate(requirement);
+  const tag = modelStage.tag(version);
+  return assessModelStageGate({
+    ...requirement,
+    remoteTag: remoteTag(tag),
+    registry: await registryState(modelStage, version),
+    githubRelease: await githubReleaseState(tag),
+  });
 }
 
 // ---------------------------------------------------------------- commands
@@ -232,7 +272,7 @@ async function cmdAdmit(values) {
   const inputTag = process.env.INPUT_TAG ?? "";
   const dryRun = /^true$/iu.test(process.env.INPUT_DRY_RUN ?? "");
 
-  // Resolve first so a branch dispatch without a tag, or a tag from the other
+  // Resolve first so a branch dispatch without a tag, or a tag from another
   // namespace, fails before any network call.
   const tag = resolveRequestedTag({ eventName, ref, inputTag });
   const parsed = parseReleaseTag(tag);
@@ -241,6 +281,10 @@ async function cmdAdmit(values) {
   const fetchedTagCommit = peeled ? fetchTagCommit(tag) : null;
   const sourceVersion = fetchedTagCommit ? manifestVersionAt(config, fetchedTagCommit) : null;
   const registry = inNamespace && peeled ? await registryState(config, parsed.version) : null;
+  // A finalize-only run must not depend on another package's state.
+  const mayPublish = dryRun || registry?.state === "absent";
+  const modelStageGate =
+    config.packageName === "runtime" && fetchedTagCommit && mayPublish ? await gatherModelStageGate(fetchedTagCommit) : null;
 
   const decision = admitRelease({
     packageName: config.packageName,
@@ -253,6 +297,7 @@ async function cmdAdmit(values) {
     fetchedTagCommit,
     sourceVersion,
     registry,
+    modelStageGate,
   });
 
   writeOutputs({
@@ -600,6 +645,8 @@ async function cmdStatus(values) {
         trustedPublisher: registry.manifest?._npmUser?.trustedPublisher ?? null,
         githubRelease: release.state === "present" ? release.release.html_url : release.state,
         missing: plan.steps,
+        // `missing` lists tag before publish; a package's first version goes the other way round.
+        ...(registry.packageExists === false ? { note: firstPublishProblem(config, version) } : {}),
       },
       null,
       2,
@@ -778,6 +825,8 @@ async function gatherCoordinatorFacts({ config, version, sha, tag, mainHead }) {
     });
   }
 
+  const modelStageGate = config.packageName === "runtime" ? await gatherModelStageGate(sha) : null;
+
   return {
     packageName: config.packageName,
     version,
@@ -794,6 +843,7 @@ async function gatherCoordinatorFacts({ config, version, sha, tag, mainHead }) {
     githubRelease: githubRelease.state === "present" ? { state: "present", url: githubRelease.release.html_url } : githubRelease,
     publisherRuns,
     runtimeGate,
+    modelStageGate,
   };
 }
 
@@ -830,6 +880,9 @@ async function cmdCoordinatePlan() {
     `| npm | ${facts.registry.state}${facts.registry.reason ? ` (${facts.registry.reason})` : ""} |`,
     `| GitHub Release | ${facts.githubRelease.url ?? facts.githubRelease.state} |`,
     `| Publisher runs at the tag | ${facts.publisherRuns.map((r) => `[${r.status}/${r.conclusion ?? "-"}, publish ${r.publishJob?.conclusion ?? "-"}](${r.url})`).join(", ") || "none"} |`,
+    ...(facts.modelStageGate
+      ? [`| Model-stage gate | ${facts.modelStageGate.ok ? "model-stage released" : facts.modelStageGate.problems.join("; ")} |`]
+      : []),
     ...(facts.runtimeGate ? [`| Runtime gate | ${facts.runtimeGate.ok ? "runtime released" : facts.runtimeGate.problems.join("; ")} |`] : []),
     "",
   ];
@@ -1099,7 +1152,7 @@ Commands (see dev-docs/publishing.md):
   tarball-info --package p --version V --tarball F   (publish workflows only)
   publish-preflight --tarball F --integrity SRI      (publish workflows only)
 
-Packages: runtime | initializer`;
+Packages, in release order: ${PACKAGE_NAMES.join(" | ")}`;
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);

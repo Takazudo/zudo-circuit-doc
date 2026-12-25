@@ -195,3 +195,11 @@ describe("ComponentReferences long package identity", () => {
     assert.match(html, new RegExp(`aria-label="Enlarge 3D preview for ${name}"`, "u"));
   });
 });
+
+describe("ModelStage through the runtime package", () => {
+  it("server-renders the model-stage package's island from ./ui", () => {
+    const html = renderToString(h(ui.ModelStage, { src: "/models/part.glb", title: "Part", id: "part" }));
+    assert.match(html, /data-zfb-island="ModelStageIsland"(?:\s|>)/u);
+    assert.match(html, /<figure id="part" class="zcd-stage"/u);
+  });
+});

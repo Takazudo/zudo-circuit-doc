@@ -1,0 +1,89 @@
+{
+  "name": "@takazudo/zudo-model-stage",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Interactive 3D model preview with layers, scenes, sections and measuring.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Takazudo/zudo-circuit-doc.git",
+    "directory": "packages/model-stage"
+  },
+  "bugs": {
+    "url": "https://github.com/Takazudo/zudo-circuit-doc/issues"
+  },
+  "keywords": [
+    "3d",
+    "three",
+    "viewer",
+    "glb",
+    "stl",
+    "model-stage"
+  ],
+  "engines": {
+    "node": ">=26.15.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./engine": {
+      "types": "./lib/engine.d.ts",
+      "default": "./lib/engine.js"
+    },
+    "./component": {
+      "types": "./lib/component.d.ts",
+      "default": "./lib/component.js"
+    },
+    "./islands": {
+      "types": "./lib/islands.d.ts",
+      "default": "./lib/islands.js"
+    },
+    "./mount": {
+      "types": "./lib/mount.d.ts",
+      "default": "./lib/mount.js"
+    },
+    "./standalone/*": "./standalone/*",
+    "./styles.css": "./styles.css",
+    "./tokens.css": "./tokens.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "standalone",
+    "styles.css",
+    "tokens.css",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
+    "check:shape": "node scripts/check-package-shape.mjs",
+    "build:demo": "node scripts/build-stage-demo.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "peerDependencies": {
+    "@takazudo/zfb": "^10.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@takazudo/zfb": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "@types/node": "^22.0.0",
+    "@types/three": "0.187.0",
+    "esbuild": "^0.28.0",
+    "@takazudo/zfb": "10.0.1"
+  }
+}

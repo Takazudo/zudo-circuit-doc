@@ -1,11 +1,11 @@
 ---
 name: release
 description: >-
-  Release @takazudo/zudo-circuit-doc (runtime) and/or create-zudo-circuit-doc
-  (initializer) to npm: the release-coordinator workflow creates the tag and
+  Release @takazudo/zudo-model-stage (model-stage), @takazudo/zudo-circuit-doc
+  (runtime) and/or create-zudo-circuit-doc (initializer) to npm: the release-coordinator workflow creates the tag and
   dispatches the Trusted Publishing (OIDC) workflows; scripts/release.mjs
   checks and drives it. Use when the task explicitly asks to
-  cut, publish, resume, or recover a release of either package, or to check a
+  cut, publish, resume, or recover a release of any of these packages, or to check a
   release's state.
 ---
 
@@ -33,12 +33,24 @@ no `npm publish`, `pnpm publish`, or `gh release create`.
 
 | Package | `--package` | Manifest | Tag | Workflow |
 | --- | --- | --- | --- | --- |
+| `@takazudo/zudo-model-stage` | `model-stage` | `packages/model-stage/package.json` | `zudo-model-stage-vX.Y.Z` | `.github/workflows/publish-zudo-model-stage.yml` |
 | `@takazudo/zudo-circuit-doc` | `runtime` | `packages/circuit-doc/package.json` | `vX.Y.Z` | `.github/workflows/publish-zudo-circuit-doc.yml` |
 | `create-zudo-circuit-doc` | `initializer` | `packages/create-zudo-circuit-doc/package.json` | `create-zudo-circuit-doc-vX.Y.Z` | `.github/workflows/publish-create-zudo-circuit-doc.yml` |
 
 - Stable npm `latest` only; no prerelease versions, no `next`.
 - The package manifest is the version source. Never bump the root `package.json`.
-- Runtime first. The initializer's gate installs the runtime from npm, so the
+- Order: model-stage, then runtime, then initializer. The packed runtime
+  depends on `^<model-stage version at that commit>`, so that version must be on
+  npm, tagged and released first. If package files of model-stage changed since
+  its latest tag, release model-stage before the runtime.
+- A model-stage patch alone does not force a runtime release; a model-stage
+  minor/major does (the runtime's range must move).
+- A package's very first version is published by the owner by hand, because
+  Trusted Publishing cannot create a package. When `preflight` or the coordinator
+  says a package "has never been published", land its release commit, then stop
+  and hand the owner publishing.md "First publish of a new package" with the
+  exact SHA and version.
+- The initializer's gate installs the runtime from npm, so the
   runtime it selects must be live before the initializer is prepared.
 - A runtime patch alone does not force an initializer release; a runtime
   minor/major does (the template's `^X.Y.Z` range must move).
@@ -58,7 +70,7 @@ no `npm publish`, `pnpm publish`, or `gh release create`.
    must be `absent`. `present` means recover, not re-release; `uncertain`
    (exit 3) means stop.
 3. **Prepare** the manifest version and the changelog page
-   `doc/src/content/docs/changelog/<zudo-circuit-doc|create-zudo-circuit-doc>/<v>.mdx`
+   `doc/src/content/docs/changelog/<zudo-model-stage|zudo-circuit-doc|create-zudo-circuit-doc>/<v>.mdx`
    (frontmatter `title`, `description`, `sidebar_position` = highest in that
    directory + 1, `pagination_next: null`). Runtime only:
    `corepack pnpm sync:template && corepack pnpm check:template`; the template
@@ -67,8 +79,9 @@ no `npm publish`, `pnpm publish`, or `gh release create`.
 4. **Local gate**, run directly (the `heavy-guard.sh` queue exists only on the
    owner's Mac): `corepack pnpm build`, `corepack pnpm typecheck`,
    `corepack pnpm test`, `corepack pnpm check:template`,
-   `corepack pnpm release:dry-run`. Runtime: `corepack pnpm verify:pack --fixture empty`
-   and `--fixture minimal`. Initializer:
+   `corepack pnpm release:dry-run`. Model-stage and runtime: that
+   package's `check:shape`, `corepack pnpm verify:pack --fixture empty` and
+   `--fixture minimal`. Initializer:
    `corepack pnpm verify:pack --fixture empty --published-runtime`. Any
    failure: fix or stop; no tag.
 5. **Commit and land** only the release files as
@@ -101,11 +114,13 @@ no `npm publish`, `pnpm publish`, or `gh release create`.
    report them, do not retry with another credential, and do not change
    settings.
 8. **Verify.** `node scripts/release.mjs status --package <p> --version <v>`
-   must show `npm: "present"`, non-null `trustedPublisher`, a GitHub Release
+   must show `npm: "present"`, non-null `trustedPublisher` (null only for a first
+   version the owner published by hand), a GitHub Release
    URL, and `missing: []`. The workflow's `finalize` job creates the Release.
-9. Initializer next, if its rules require it. The coordinator refuses the
-   initializer until the runtime it was prepared with is on npm, tagged and
-   released.
+9. Continue with the next package in the order, if its rules require it. The
+   coordinator refuses the runtime until the model-stage version it depends on is
+   on npm, tagged and released, and the initializer until the runtime it was
+   prepared with is.
 
 ## Recovery
 

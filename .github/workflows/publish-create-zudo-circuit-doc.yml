@@ -127,7 +127,7 @@ jobs:
       - name: Build documentation and check generated changelogs
         run: |
           pnpm doc:build
-          git diff --exit-code -- packages/circuit-doc/CHANGELOG.md packages/create-zudo-circuit-doc/CHANGELOG.md
+          git diff --exit-code -- packages/model-stage/CHANGELOG.md packages/circuit-doc/CHANGELOG.md packages/create-zudo-circuit-doc/CHANGELOG.md
 
       - name: Setup Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0

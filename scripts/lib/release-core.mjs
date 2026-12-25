@@ -1,4 +1,4 @@
-// Shared, deterministic release logic for both npm packages.
+// Shared, deterministic release logic for the three npm packages.
 //
 // Every decision here is a pure function over explicit inputs so the publish
 // workflows, the local /l-make-release skill and a Codex Cloud caller all use
@@ -13,7 +13,19 @@ export const SITE_URL = "https://zudo-circuit-doc.zudolab.dev";
 // npm SLSA provenance predicate; npm attaches it to trusted-publisher uploads.
 export const SLSA_PROVENANCE_V1 = "https://slsa.dev/provenance/v1";
 
+// Release order: each package depends on the one before it, so the earlier one
+// must be fully released first (see the gates in planCoordinator).
 export const PACKAGES = {
+  "model-stage": {
+    packageName: "model-stage",
+    selector: "@takazudo/zudo-model-stage",
+    manifest: "packages/model-stage/package.json",
+    packageDir: "packages/model-stage",
+    workflow: "publish-zudo-model-stage.yml",
+    changelogDir: "doc/src/content/docs/changelog/zudo-model-stage",
+    tag: (version) => `zudo-model-stage-v${version}`,
+    tagPattern: /^zudo-model-stage-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u,
+  },
   runtime: {
     packageName: "runtime",
     selector: "@takazudo/zudo-circuit-doc",
@@ -36,7 +48,12 @@ export const PACKAGES = {
   },
 };
 
+export const PACKAGE_NAMES = Object.keys(PACKAGES);
+const EXPECTED_NAMES = `expected ${PACKAGE_NAMES.slice(0, -1).join(", ")} or ${PACKAGE_NAMES.at(-1)}`;
+
 const PACKAGE_ALIASES = {
+  "model-stage": "model-stage",
+  "@takazudo/zudo-model-stage": "model-stage",
   runtime: "runtime",
   "@takazudo/zudo-circuit-doc": "runtime",
   initializer: "initializer",
@@ -65,12 +82,12 @@ export class UncertainStateError extends ReleaseError {
 export function packageConfig(name) {
   const key = PACKAGE_ALIASES[name];
   if (!key) {
-    throw new ReleaseError(`Unknown release package ${JSON.stringify(name)}; expected runtime or initializer.`);
+    throw new ReleaseError(`Unknown release package ${JSON.stringify(name)}; ${EXPECTED_NAMES}.`);
   }
   return PACKAGES[key];
 }
 
-/** Map a tag to its package namespace. The two namespaces are disjoint. */
+/** Map a tag to its package namespace. The namespaces are disjoint. */
 export function parseReleaseTag(tag) {
   for (const config of Object.values(PACKAGES)) {
     const match = typeof tag === "string" ? config.tagPattern.exec(tag) : null;
@@ -87,7 +104,7 @@ export function parseReleaseTag(tag) {
 export function assertReleaseTag({ packageName, refType, refName, version }) {
   const config = PACKAGES[packageName];
   if (!config) {
-    throw new ReleaseError(`Unknown release package ${JSON.stringify(packageName)}; expected runtime or initializer.`);
+    throw new ReleaseError(`Unknown release package ${JSON.stringify(packageName)}; ${EXPECTED_NAMES}.`);
   }
   if (refType !== "tag") {
     throw new ReleaseError(`Release ref must be a tag; received ${JSON.stringify(refType)}.`);
@@ -177,6 +194,47 @@ export function classifyRegistryResponse({ status, body, error }, { selector, ve
 }
 
 /**
+ * npm answers an exact version of a package that was never published with the
+ * bare JSON string `"Not Found"`, which a proxy could also send. It counts as
+ * absence only when the package document confirms it (classifyMissingPackage).
+ */
+export function needsPackageLookup({ status, body, error }) {
+  return !error && status === 404 && body === "Not Found";
+}
+
+/**
+ * Classify the package-document lookup that follows a bare "Not Found".
+ * `packageExists: false` marks a package npm has never seen, which only the
+ * owner's manual first publish can create.
+ */
+export function classifyMissingPackage({ status, body, error }) {
+  if (error) {
+    return { state: "uncertain", reason: `registry request failed: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  if (status === 404 && body && typeof body === "object" && body.error === "Not found") {
+    return { state: "absent", packageExists: false };
+  }
+  return { state: "uncertain", reason: `registry returned "Not Found" for the version, but HTTP ${status} for the package document` };
+}
+
+/** npm lets a trusted publisher be configured only on a package that already exists. */
+export function firstPublishProblem(config, version) {
+  return (
+    `${config.selector} has never been published, and npm Trusted Publishing cannot create a package. ` +
+    `The owner publishes ${version} by hand first: dev-docs/publishing.md, "First publish of a new package".`
+  );
+}
+
+/** npm has the version but origin has no tag: only a manual first publish makes that normal. */
+function untaggedVersionProblem(config, version, tag) {
+  return (
+    `${config.selector}@${version} is on npm but ${tag} is missing on origin; reconcile manually. ` +
+    `If the owner just published it by hand as the package's first version, push ${tag} at the exact commit that was packed ` +
+    `(dev-docs/publishing.md, "First publish of a new package").`
+  );
+}
+
+/**
  * Decide what a publish workflow run may do. Inputs are facts gathered by the
  * CLI; the result is the only thing later jobs act on.
  *
@@ -185,6 +243,8 @@ export function classifyRegistryResponse({ status, body, error }, { selector, ve
  * - control (github.sha) and source (tag commit) stay distinct: a publish
  *   carries provenance for the control commit, so it is admitted only when
  *   control === source and the run's ref is the tag itself.
+ * - A runtime run that would publish (or rehearse it) needs the model-stage
+ *   version it depends on to be released, also when no coordinator ran.
  */
 export function admitRelease({
   packageName,
@@ -197,6 +257,7 @@ export function admitRelease({
   fetchedTagCommit,
   sourceVersion,
   registry,
+  modelStageGate = null,
 }) {
   const config = PACKAGES[packageName];
   if (!config) throw new ReleaseError(`Unknown release package ${JSON.stringify(packageName)}.`);
@@ -233,6 +294,9 @@ export function admitRelease({
     );
   }
 
+  if ((dryRun || registry.state === "absent") && modelStageGate && !modelStageGate.ok) {
+    throw new ReleaseError(`Model-stage gate: ${modelStageGate.problems.join("; ")}.`);
+  }
   if (dryRun) {
     return { ...base, mode: "dry-run", reason: "dry_run requested; no publish, no GitHub Release." };
   }
@@ -249,6 +313,7 @@ export function admitRelease({
         `so provenance would attest the wrong source. Dispatch with --ref ${tag} -f tag=${tag}, or use dry_run.`,
     );
   }
+  if (registry.packageExists === false) throw new ReleaseError(firstPublishProblem(config, parsed.version));
   return { ...base, mode: "publish", reason: `${config.selector}@${parsed.version} is absent on npm; publishing from ${tag}.` };
 }
 
@@ -439,7 +504,7 @@ export function planResume({ packageName, version, preparedSha, remoteTag, regis
     throw new ReleaseError(`Tag ${tag} already points to ${remoteTag.commit}, not ${preparedSha}; never move a pushed tag.`);
   }
   if (!remoteTag && registry.state === "present") {
-    throw new ReleaseError(`${config.selector}@${version} is on npm but ${tag} is missing on origin; reconcile manually.`);
+    throw new ReleaseError(untaggedVersionProblem(config, version, tag));
   }
 
   const steps = [];
@@ -487,7 +552,7 @@ export function findStoredNpmCredentials({ env, npmrcFiles }) {
 // from facts gathered by scripts/release.mjs.
 
 export const COORDINATOR_WORKFLOW = "release-coordinator.yml";
-// Job display name in both publish workflows; its conclusion tells whether an
+// Job display name in every publish workflow; its conclusion tells whether an
 // earlier run already reached npm.
 export const PUBLISH_JOB_NAME = "Publish with OIDC";
 // The generated project manifest whose runtime range the published-runtime gate installs.
@@ -545,6 +610,25 @@ export function templateRuntimeRange(manifest, selector) {
   return null;
 }
 
+/** What a dependency's release still lacks: npm, tag and GitHub Release are all required. */
+function unreleasedProblems({ packageName, version, remoteTag, registry, githubRelease }) {
+  const config = PACKAGES[packageName];
+  const tag = config.tag(version);
+  if (registry.state === "uncertain") {
+    throw new UncertainStateError(`npm state of ${config.selector}@${version} is uncertain (${registry.reason}).`);
+  }
+  if (githubRelease.state === "uncertain") {
+    throw new UncertainStateError(`GitHub Release state for ${tag} is uncertain (${githubRelease.reason}).`);
+  }
+  const problems = [];
+  if (registry.state !== "present") problems.push(`${packageName} ${version} is not on npm yet; release ${config.selector} first`);
+  if (!remoteTag) problems.push(`${packageName} tag ${tag} does not exist`);
+  if (githubRelease.state !== "present") {
+    problems.push(`${packageName} ${tag} has no GitHub Release yet; finish the ${config.selector} release first`);
+  }
+  return problems;
+}
+
 /**
  * The initializer's published-runtime gate needs the runtime it was prepared
  * with to be completely released first. `runtime` holds the runtime manifest
@@ -556,15 +640,37 @@ export function assessRuntimeGate({ runtimeVersion, templateRange, remoteTag, re
   if (templateRange !== expectedRange) {
     problems.push(`initializer template selects runtime ${JSON.stringify(templateRange)}, not ${expectedRange} (the runtime manifest at this commit)`);
   }
-  if (registry.state === "uncertain") {
-    throw new UncertainStateError(`npm state of @takazudo/zudo-circuit-doc@${runtimeVersion} is uncertain (${registry.reason}).`);
+  problems.push(...unreleasedProblems({ packageName: "runtime", version: runtimeVersion, remoteTag, registry, githubRelease }));
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * Which model-stage version a runtime commit needs, from the two manifests at
+ * that commit. Runtime commits from before the package was split out have
+ * neither the package nor the dependency, and so no requirement (null).
+ */
+export function modelStageRequirement({ runtimeManifest, modelStageManifest }) {
+  const dependencyRange = runtimeManifest?.dependencies?.[PACKAGES["model-stage"].selector] ?? null;
+  if (!modelStageManifest && dependencyRange === null) return null;
+  return { modelStageVersion: modelStageManifest?.version ?? null, dependencyRange };
+}
+
+/**
+ * The packed runtime depends on `^<model-stage version at this commit>`, so
+ * that version must be completely released before the runtime is published;
+ * otherwise nobody can install the runtime.
+ */
+export function assessModelStageGate({ modelStageVersion, dependencyRange, remoteTag, registry, githubRelease }) {
+  const { selector, manifest } = PACKAGES["model-stage"];
+  if (!modelStageVersion) {
+    return { ok: false, problems: [`the runtime depends on ${selector}, but ${manifest} has no version at this commit`] };
   }
-  if (githubRelease.state === "uncertain") {
-    throw new UncertainStateError(`GitHub Release state for v${runtimeVersion} is uncertain (${githubRelease.reason}).`);
+  const problems = [];
+  // pnpm pack rewrites workspace:^ to ^<version of the workspace package>.
+  if (dependencyRange !== "workspace:^" && dependencyRange !== `^${modelStageVersion}`) {
+    problems.push(`runtime depends on ${selector} as ${JSON.stringify(dependencyRange)}, which does not select ^${modelStageVersion}`);
   }
-  if (registry.state !== "present") problems.push(`runtime ${runtimeVersion} is not on npm yet; release the runtime first`);
-  if (!remoteTag) problems.push(`runtime tag v${runtimeVersion} does not exist`);
-  if (githubRelease.state !== "present") problems.push(`runtime v${runtimeVersion} has no GitHub Release yet; finish the runtime release first`);
+  problems.push(...unreleasedProblems({ packageName: "model-stage", version: modelStageVersion, remoteTag, registry, githubRelease }));
   return { ok: problems.length === 0, problems };
 }
 
@@ -600,16 +706,21 @@ export function planCoordinator(facts) {
     githubRelease,
     publisherRuns = [],
     runtimeGate = null,
+    modelStageGate = null,
   } = facts;
   const config = PACKAGES[packageName];
   if (!config) throw new ReleaseError(`Unknown release package ${JSON.stringify(packageName)}.`);
+  const assertDependenciesReleased = () => {
+    if (modelStageGate && !modelStageGate.ok) throw new ReleaseError(`Model-stage gate: ${modelStageGate.problems.join("; ")}.`);
+    if (runtimeGate && !runtimeGate.ok) throw new ReleaseError(`Initializer gate: ${runtimeGate.problems.join("; ")}.`);
+  };
   if (tag !== config.tag(version)) throw new ReleaseError(`Tag ${tag} is not the ${packageName} tag for ${version}.`);
 
   const base = { packageName, package: config.selector, version, sha, tag, mainHead, workflow: config.workflow };
 
   // Candidate identity: the commit is on main and is this package's release
-  // commit for this version. A runtime version given to the initializer (or
-  // the reverse) fails here because the other manifest carries another version.
+  // commit for this version. A version meant for another package fails here
+  // because this package's manifest carries another version.
   if (!inMain) throw new ReleaseError(`${sha} is not on main (not an ancestor of ${mainHead}).`);
   if (manifestVersion !== version) {
     throw new ReleaseError(`${config.manifest} at ${sha} is ${JSON.stringify(manifestVersion)}, not ${version}.`);
@@ -664,8 +775,9 @@ export function planCoordinator(facts) {
           `but npm does not show ${version} yet. Never republish: rerun the coordinator later, and it will finalize once npm shows the version.`,
       };
     }
-    if (runtimeGate && !runtimeGate.ok) throw new ReleaseError(`Initializer gate: ${runtimeGate.problems.join("; ")}.`);
+    assertDependenciesReleased();
     if (!ci.ok) throw new ReleaseError(`CI on ${sha} is not green: ${ci.problems.join("; ")}.`);
+    if (registry.packageExists === false) throw new ReleaseError(firstPublishProblem(config, version));
     return {
       ...base,
       action: "dispatch-publish",
@@ -676,7 +788,7 @@ export function planCoordinator(facts) {
 
   // New release: no tag yet.
   if (registry.state === "present") {
-    throw new ReleaseError(`${config.selector}@${version} is on npm but ${tag} is missing on origin; reconcile manually.`);
+    throw new ReleaseError(untaggedVersionProblem(config, version, tag));
   }
   if (githubRelease.state === "present") {
     throw new ReleaseError(`A GitHub Release for ${tag} exists without the tag; reconcile manually.`);
@@ -688,7 +800,9 @@ export function planCoordinator(facts) {
         `dispatch again with sha=${mainHead} once its push CI is green, or set allow_older_sha to tag ${sha} on purpose.`,
     );
   }
-  if (runtimeGate && !runtimeGate.ok) throw new ReleaseError(`Initializer gate: ${runtimeGate.problems.join("; ")}.`);
+  assertDependenciesReleased();
+  // Last on purpose: reaching it means everything else about the candidate passed.
+  if (registry.packageExists === false) throw new ReleaseError(firstPublishProblem(config, version));
   return {
     ...base,
     action: "create-tag",
