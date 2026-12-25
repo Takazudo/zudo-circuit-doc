@@ -38,6 +38,11 @@ export default defineConfig(
     ],
     changelogs: [
       {
+        sourceDir: "src/content/docs/changelog/zudo-model-stage",
+        outputFile: "../packages/model-stage/CHANGELOG.md",
+        packageName: "@takazudo/zudo-model-stage",
+      },
+      {
         sourceDir: "src/content/docs/changelog/zudo-circuit-doc",
         outputFile: "../packages/circuit-doc/CHANGELOG.md",
         packageName: "@takazudo/zudo-circuit-doc",
