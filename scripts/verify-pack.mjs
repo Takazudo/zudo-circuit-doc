@@ -350,6 +350,7 @@ async function tarballShapeChecks(root, artifacts, extraction) {
     await assertNoTsSpecifiers("runtime", path.join(runtimeExtract, "lib"));
     await assertIslandsUseClient("runtime", path.join(runtimeExtract, "lib", "islands"), [
       "footprint-preview-island.js",
+      "model-stage-island.js",
       "package-model-viewer-island.js",
       "preview-enlarge-dialog.js",
     ]);

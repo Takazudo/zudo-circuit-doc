@@ -39,6 +39,10 @@
       "types": "./lib/islands.d.ts",
       "default": "./lib/islands.js"
     },
+    "./stage": {
+      "types": "./lib/stage/index.d.ts",
+      "default": "./lib/stage/index.js"
+    },
     "./descriptors": {
       "types": "./lib/core/descriptors.d.ts",
       "default": "./lib/core/descriptors.js"

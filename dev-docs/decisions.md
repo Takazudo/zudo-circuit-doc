@@ -647,3 +647,31 @@ stay in `pnpm-workspace.yaml`. This repository adopts `@takazudo/mdx-formatter`
 and generated changelogs stay excluded.
 
 No test, scanner policy, canary, frozen corpus or generated evidence is weakened.
+
+## ADR-030 — ModelStage, one 3D preview base
+
+The tzdm modules, zudo-pd, zudo-case and zzmod each grew their own three.js
+viewer. `ModelStage` collects what they share so that a new preview is data, not
+code. It is new and does not replace `PackageModelViewer`: generated records and
+their publication checks are unchanged.
+
+Three layers, each usable without the one above it:
+
+- `src/stage/*.ts` holds the definition, layer index, state and views. It imports
+  no three.js, so the page shell, generators and tests can use it.
+- `src/stage/runtime/` draws a `StageState`. It is imported on demand, renders
+  only when something changes, and its host never reaches into the scene graph.
+- `src/islands/model-stage*` holds the controls. The engine is told about a new
+  state directly, not from a signal effect, because a camera move that follows
+  has to fit what is visible now.
+
+`ModelStage` is registered in `circuitDocMdxExtras` for hand-written pages but is
+deliberately absent from `ALLOWED_COMPONENT_ATTRIBUTES`: the record generator
+must not emit it. The two registry tests name it in `AUTHORED_ONLY_COMPONENTS`.
+
+Section faces are drawn by hatching back faces instead of building cap geometry.
+That is cheap enough to drag, and wrong only for open meshes.
+
+`doc/public/models/demo-module.*` comes from
+`packages/circuit-doc/scripts/build-stage-demo.mjs`. The model is made up, so
+the site carries no project's CAD.

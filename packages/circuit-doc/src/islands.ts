@@ -12,4 +12,5 @@
 // in `<Island>`.
 
 import "./islands/footprint-preview-island.tsx";
+import "./islands/model-stage-island.tsx";
 import "./islands/package-model-viewer-island.tsx";

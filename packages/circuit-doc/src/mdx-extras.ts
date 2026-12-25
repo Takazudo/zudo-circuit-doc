@@ -8,6 +8,7 @@ import { EvidenceAnchor } from "./ui/evidence-anchor.tsx";
 import { EvidenceDetails } from "./ui/evidence-details.tsx";
 import { EvidenceFact } from "./ui/evidence-fact.tsx";
 import { EvidenceTable } from "./ui/evidence-table.tsx";
+import { ModelStage } from "./ui/model-stage.tsx";
 import { PackageModelViewer } from "./ui/package-model-viewer.tsx";
 
 export const circuitDocMdxExtras = {
@@ -17,4 +18,6 @@ export const circuitDocMdxExtras = {
   EvidenceTable,
   ComponentReferences,
   PackageModelViewer,
+  // Written by hand in a page; the record generator never emits it.
+  ModelStage,
 } as const;

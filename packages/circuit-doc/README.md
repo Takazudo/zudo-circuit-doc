@@ -13,6 +13,7 @@ The runtime package for `create-zudo-circuit-doc` projects: a circuit-developmen
 | `@takazudo/zudo-circuit-doc/ui` | MDX UI components |
 | `@takazudo/zudo-circuit-doc/mdx-extras` | zfb `mdxExtras` seam |
 | `@takazudo/zudo-circuit-doc/islands` | hydration islands seed |
+| `@takazudo/zudo-circuit-doc/stage` | the 3D stage behind `ModelStage`, without its controls |
 | `@takazudo/zudo-circuit-doc/descriptors` | evidence descriptors |
 | `@takazudo/zudo-circuit-doc/styles.css` | package styles |
 

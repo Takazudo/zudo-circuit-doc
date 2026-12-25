@@ -1,0 +1,201 @@
+import { isBackdropId } from "./backdrops.ts";
+import type { LayerMode, SectionAxis, StageDefinition, StageProjection, StageScene, StageSection, StageShading } from "./definition.ts";
+import type { LayerNode } from "./layers.ts";
+import type { CameraPose } from "./views.ts";
+
+/** Everything a reader can change, except the camera, which moves continuously. */
+export type StageState = {
+  readonly layers: Readonly<Record<string, LayerMode>>;
+  /** Everything outside this layer or part fades to a ghost. */
+  readonly isolate: { readonly kind: "layer" | "part"; readonly id: string } | null;
+  readonly hiddenParts: readonly string[];
+  readonly filtersOff: readonly string[];
+  readonly explode: number;
+  readonly section: StageSection | null;
+  readonly shading: StageShading;
+  readonly projection: StageProjection;
+  readonly background: string;
+  readonly grid: boolean;
+  readonly shadow: boolean;
+  readonly dimensions: boolean;
+  readonly notes: boolean;
+  readonly selected: string | null;
+};
+
+export function initialState(definition: StageDefinition): StageState {
+  return {
+    layers: {},
+    isolate: null,
+    hiddenParts: [],
+    filtersOff: (definition.filters ?? []).filter((filter) => filter.off === true).map((filter) => filter.id),
+    explode: 0,
+    section: null,
+    shading: definition.shading ?? "shaded",
+    projection: definition.projection ?? "perspective",
+    background: definition.background ?? "auto",
+    grid: false,
+    shadow: true,
+    dimensions: false,
+    notes: false,
+    selected: null,
+  };
+}
+
+/** A scene resets what is shown; it keeps display preferences it does not name. */
+export function applyScene(state: StageState, definition: StageDefinition, scene: StageScene): StageState {
+  const base = initialState(definition);
+  return {
+    ...state,
+    layers: scene.layers ?? {},
+    isolate: scene.isolate === undefined ? null : { kind: "layer", id: scene.isolate },
+    hiddenParts: [],
+    filtersOff: base.filtersOff,
+    explode: scene.explode ?? 0,
+    section: scene.section ?? null,
+    selected: scene.selected ?? null,
+    dimensions: scene.dimensions ?? false,
+    notes: scene.notes ?? false,
+    shading: scene.shading ?? state.shading,
+    projection: scene.projection ?? state.projection,
+    background: scene.background ?? state.background,
+  };
+}
+
+export function layerMode(state: Pick<StageState, "layers">, layer: LayerNode): LayerMode {
+  return state.layers[layer.id] ?? layer.mode;
+}
+
+const RANK: Readonly<Record<LayerMode, number>> = { show: 0, ghost: 1, hide: 2 };
+
+export type PieceIdentity = { readonly layer: string; readonly part: string; readonly filters: readonly string[] };
+
+/** What each piece looks like once layer nesting, filters and isolation combine. */
+export function resolvePieceMode(state: StageState, layers: ReadonlyMap<string, LayerNode>): (piece: PieceIdentity) => LayerMode {
+  const inherited = new Map<string, LayerMode>();
+  const modeOf = (id: string): LayerMode => {
+    const known = inherited.get(id);
+    if (known !== undefined) return known;
+    const layer = layers.get(id);
+    if (layer === undefined) return "show";
+    const own = layerMode(state, layer);
+    const above = layer.parent === null ? "show" : modeOf(layer.parent);
+    const mode = RANK[own] > RANK[above] ? own : above;
+    inherited.set(id, mode);
+    return mode;
+  };
+  /** Mode below an isolated layer, or null outside it. The layer itself always shows. */
+  const modeWithin = (id: string, ancestor: string): LayerMode | null => {
+    let mode: LayerMode = "show";
+    for (let at: string | null = id; at !== null; at = layers.get(at)?.parent ?? null) {
+      if (at === ancestor) return mode;
+      const layer = layers.get(at);
+      const own = layer === undefined ? "show" : layerMode(state, layer);
+      if (RANK[own] > RANK[mode]) mode = own;
+    }
+    return null;
+  };
+  const { isolate } = state;
+  return (piece) => {
+    if (state.hiddenParts.includes(piece.part) || piece.filters.some((filter) => state.filtersOff.includes(filter))) return "hide";
+    if (isolate !== null) {
+      const inside = isolate.kind === "layer" ? modeWithin(piece.layer, isolate.id) : piece.part === isolate.id ? "show" : null;
+      if (inside !== null) return inside;
+      return modeOf(piece.layer) === "hide" ? "hide" : "ghost";
+    }
+    return modeOf(piece.layer);
+  };
+}
+
+// ── Links to a view ─────────────────────────────────────────────────────────
+
+const FLAGS = ["grid", "shadow", "dimensions", "notes"] as const;
+const MODE_CODES: Readonly<Record<string, LayerMode>> = { s: "show", g: "ghost", h: "hide" };
+
+/** Only differences from the definition's own start are written. */
+export function encodeState(state: StageState, definition: StageDefinition, camera?: CameraPose): string {
+  const start = initialState(definition);
+  const out: string[] = [];
+  const put = (key: string, value: string): void => void out.push(`${key}:${value}`);
+  const names = (values: readonly string[]): string => values.map(encodeURIComponent).join(",");
+  const layers = Object.entries(state.layers);
+  if (layers.length > 0) put("layers", layers.map(([id, mode]) => `${id}.${mode[0]}`).join(","));
+  if (state.isolate !== null) put("isolate", `${state.isolate.kind}.${encodeURIComponent(state.isolate.id)}`);
+  if (state.hiddenParts.length > 0) put("hidden", names(state.hiddenParts));
+  if (state.filtersOff.join() !== start.filtersOff.join()) put("off", names(state.filtersOff));
+  if (state.explode > 0) put("explode", round(state.explode));
+  if (state.section !== null) put("section", `${state.section.axis}${state.section.flip === true ? "-" : ""}${round(state.section.at)}`);
+  if (state.shading !== start.shading) put("shading", state.shading);
+  if (state.projection !== start.projection) put("projection", state.projection);
+  if (state.background !== start.background) put("background", encodeURIComponent(state.background));
+  for (const flag of FLAGS) if (state[flag] !== start[flag]) put(flag, state[flag] ? "1" : "0");
+  if (state.selected !== null) put("selected", encodeURIComponent(state.selected));
+  if (camera !== undefined) put("camera", [...camera.target, camera.azimuth, camera.elevation, camera.height].map(round).join(","));
+  return out.join(";");
+}
+
+/** Unknown or damaged entries are ignored: an old link must still open. */
+export function decodeState(encoded: string, definition: StageDefinition): { readonly state: StageState; readonly camera?: CameraPose } {
+  const next: { -readonly [K in keyof StageState]: StageState[K] } = { ...initialState(definition) };
+  let camera: CameraPose | undefined;
+  for (const entry of encoded.split(";")) {
+    const split = entry.indexOf(":");
+    if (split < 1) continue;
+    const key = entry.slice(0, split);
+    const value = entry.slice(split + 1);
+    const names = (): string[] => value.split(",").map(decode).filter((name) => name !== "");
+    switch (key) {
+      case "layers":
+        next.layers = Object.fromEntries(value.split(",").flatMap((item) => {
+          const [id = "", code = ""] = item.split(".");
+          const mode = MODE_CODES[code];
+          return mode === undefined ? [] : [[id, mode]];
+        }));
+        break;
+      case "isolate": {
+        const at = value.indexOf(".");
+        const kind = value.slice(0, at);
+        if (kind === "layer" || kind === "part") next.isolate = { kind, id: decode(value.slice(at + 1)) };
+        break;
+      }
+      case "hidden": next.hiddenParts = names(); break;
+      case "off": next.filtersOff = names(); break;
+      case "explode": next.explode = unit(value); break;
+      case "section": {
+        const found = /^([xyz])(-?)([\d.]+)$/u.exec(value);
+        if (found !== null) next.section = { axis: found[1] as SectionAxis, at: unit(found[3]!), ...(found[2] === "-" ? { flip: true } : {}) };
+        break;
+      }
+      case "shading": if (["shaded", "edges", "technical", "xray"].includes(value)) next.shading = value as StageShading; break;
+      case "projection": if (value === "perspective" || value === "orthographic") next.projection = value; break;
+      case "background": if (isBackdropId(decode(value))) next.background = decode(value); break;
+      case "grid": case "shadow": case "dimensions": case "notes": next[key] = value === "1"; break;
+      case "selected": next.selected = decode(value) || null; break;
+      case "camera": {
+        const [x, y, z, azimuth, elevation, height, ...rest] = value.split(",").map(Number);
+        const numbers = [x, y, z, azimuth, elevation, height];
+        if (rest.length === 0 && numbers.every((n) => n !== undefined && Number.isFinite(n)) && height! > 0) {
+          camera = { target: [x!, y!, z!], azimuth: azimuth!, elevation: elevation!, height: height! };
+        }
+        break;
+      }
+    }
+  }
+  return camera === undefined ? { state: next } : { state: next, camera };
+}
+
+function round(value: number): string {
+  return String(Math.round(value * 1000) / 1000);
+}
+
+function unit(value: string): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 1) : 0;
+}
+
+function decode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return "";
+  }
+}
