@@ -119,6 +119,22 @@ export function renderIntegration(
     ...agentResourceSection(rules, options),
   ];
 
+  // zfb prefixes nested heading IDs with their h2 slug. If an evidence ID
+  // starts with the same word, number that section so the whole heading
+  // hierarchy starts with a digit. Canonical anchors always start with a letter.
+  const initials = new Set(rules.flatMap((rule) =>
+    [rule.anchor, ...rule.calculations.map((entry) => entry.anchor)].map((id) => id.split("-")[0]),
+  ));
+  let section = 0;
+  for (const block of body) {
+    if (block.type !== "heading" || block.depth !== 2) continue;
+    section++;
+    const title = block.children[0];
+    if (title?.type === "text" && initials.has(title.value.toLowerCase().split(" ")[0])) {
+      title.value = `${section} — ${title.value}`;
+    }
+  }
+
   return buildPage(
     "integration/index.mdx",
     {
@@ -264,8 +280,10 @@ function ruleSection(
   const gloss = options.integrationDomainGloss[rule.domain];
 
   const blocks: RootContent[] = [
-    heading(2, rule.ruleId),
+    // Keep the public fragment on the evidence marker. A bare ID heading
+    // would give zfb's generated heading slug the very same ID.
     evidenceAnchor(rule.anchor),
+    heading(2, joinSafe([literal("Integration rule:"), rule.ruleId], " ")),
     ...(gloss === undefined
       ? []
       : [paragraph([strong(literal("What this rule asks:")), space(), text(literal(gloss))])]),
@@ -384,8 +402,8 @@ function calculationBlock(
   index: RecordIndex,
 ): RootContent[] {
   const blocks: RootContent[] = [
-    heading(4, calculation.calculationId),
     evidenceAnchor(calculation.anchor),
+    heading(4, joinSafe([literal("Calculation:"), calculation.calculationId], " ")),
     paragraph(field("Expression", [code(calculation.expression)])),
     paragraph(field("Result", [code(calculation.resultKey)])),
     paragraph([strong(literal("Conditions:")), space(), text(calculation.conditions)]),

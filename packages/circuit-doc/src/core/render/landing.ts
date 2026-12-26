@@ -131,8 +131,10 @@ export function renderLanding(
         literal(
           "Every page in this section is projected from a stored evidence bundle and does " +
             "not restate it. The bundles are the source of truth: where the two disagree, " +
-            "the bundle is right and the projected page is stale. Each record page links to " +
-            "its own owning bundle; the whole published set starts here.",
+            "the bundle is right and the projected page is stale." +
+            (options.agentResources && model.records.every((record) => record.identity.ownerSkill !== null)
+              ? " Each record page links to its own owning bundle; the whole published set starts here."
+              : ""),
         ),
       ),
     ]),

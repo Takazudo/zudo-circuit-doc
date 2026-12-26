@@ -142,7 +142,10 @@ export function renderCatalog(
               literal(
                 "One entry per record, carrying the orderable identity and every board " +
                   "placement. Each entry links to its record page, where the evidence itself " +
-                  "is published, and to the raw agent resource that evidence is stored in.",
+                  "is published." +
+                  (options.agentResources
+                    ? " When the owning bundle is known, the entry also links to the raw agent resource."
+                    : ""),
               ),
             ),
           ]),
