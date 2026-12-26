@@ -55,7 +55,7 @@ the vendored scaffold:
 
 ```md
 ## create-zudo-doc
-- pinned: <commit> (v19.1.1)
+- pinned: <commit> (v19.3.1)
 - files: doc/pages/docs/[[...slug]].tsx, doc/pages/index.tsx, doc/tsconfig.json,
   doc/src/styles/global.css, doc/scripts/check-links.js
 - notes: doc/pages/docs/[[...slug]].tsx carries one added import beyond the upstream stub;
@@ -70,6 +70,25 @@ To refresh a project's scaffold by hand after a new `create-zudo-doc` release:
 3. Re-apply the project-specific lines `ZUDO_DEPS_PINS.md`'s notes call out (they are not part of
    the upstream scaffold, and a plain re-copy would silently drop them).
 4. Update `ZUDO_DEPS_PINS.md`'s `pinned:`/`updated:` fields.
+
+## Migrating the host to zudo-doc 19.3.1 and ZFB 10.2.0
+
+The current family is zudo-doc/history-server/create-zudo-doc **19.3.1** and
+ZFB/runtime/md-wasm **10.2.0**. Runtime peer floors move to
+`@takazudo/zudo-doc ^19.3.1` and `@takazudo/zfb ^10.2.0` when that runtime is
+published. A host still on 19.1.1 / 10.0.1 keeps runtime 0.6 until it migrates.
+
+1. Keep Node 26 LTS (`>=26.15.0`) and pnpm 11.5.2.
+2. In `doc/package.json`, update the exact pins for zudo-doc, history-server and
+   all three ZFB packages together.
+3. Start from the published create-zudo-doc 19.3.1 route stub. Keep your circuit
+   island seed, explicit history boundary, virtual chrome bindings and all six
+   MDX registrations.
+4. ZFB 10.2.0 fails the build on previously warned page, frontmatter, island,
+   and MDX cases. Rebuild after upgrading.
+5. The generated host still pins TypeScript `^7.0.2`. It now installs
+   `@types/node` `^26.6.12` and admits `diff` `^8.0.4 || ^9.0.0 || ^10.0.0`.
+6. Run the host build, strict link check and artifact scan.
 
 ## Migrating the host to zudo-doc 19 and ZFB 10
 

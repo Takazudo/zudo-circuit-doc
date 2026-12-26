@@ -1,30 +1,31 @@
 # First-party dependency and scaffold provenance
 
-Recorded 2026-12-21 for the zudo-doc 19.1.1 / ZFB 10.0.1 migration (ADR-029).
+Recorded 2026-12-26 for the zudo-doc 19.3.1 / ZFB 10.2.0 migration (ADR-032).
 The frozen LED input and historical release notes retain their original pins.
 
 | Published family | Previous lockfile version | Selected version |
 | --- | --- | --- |
-| `@takazudo/zfb`, `@takazudo/zfb-runtime`, `@takazudo/zfb-md-wasm` | 8.1.2 | 10.0.1 |
-| `@takazudo/zudo-doc`, `@takazudo/zudo-doc-history-server`, `create-zudo-doc` | 15.0.1 | 19.1.1 |
+| `@takazudo/zfb`, `@takazudo/zfb-runtime`, `@takazudo/zfb-md-wasm` | 10.0.1 | 10.2.0 |
+| `@takazudo/zudo-doc`, `@takazudo/zudo-doc-history-server`, `create-zudo-doc` | 19.1.1 | 19.3.1 |
 
 These are the public `latest` releases used for this batch. ZFB runtime peers on
-exactly 10.0.1. The CLI requires slugify 10.0.1 and optionally installs the matching
+exactly 10.2.0. The CLI requires slugify 10.2.0 and optionally installs the matching
 native carrier on each platform. The root release-age exception is specifically
-`@takazudo/zfb-slugify@10.0.1`. zudo-doc peers on ZFB ^10.0.1 and zod ^4.3.6.
-The hosts also use its WASM, history ^19.0.0 and diff ^8 || ^9 peers. KaTeX,
+`@takazudo/zfb-slugify@10.2.0`. zudo-doc peers on ZFB ^10.2.0 and zod ^4.3.6.
+The hosts also use its WASM, history ^19.0.0 and diff ^8 || ^9 || ^10 peers. KaTeX,
 the design-token panel, and MCP remain disabled. Workspace specs and the old
 initializer test fixture's ^0.1.0 references keep their existing meaning.
+`@takazudo/zdtp` 0.12.0 is an optional zudo-doc peer and is not installed here.
 
 ## create-zudo-doc scaffold
 
 - repo: `zudolab/zudo-doc`
 - source: `packages/create-zudo-doc/templates/base/` and
   `packages/create-zudo-doc/src/scaffold.ts` (feature composition)
-- pinned: `b0f0fb050e16a83dac27368819f80029cb735ed2` (verified npm gitHead of create-zudo-doc@19.1.1)
-- package: `create-zudo-doc@19.1.1`
-- integrity: `sha512-+Yc8hjAal/akL7nH0lPKRvHayBGi3GvfvxWYKGET5TOuz6z/rfOLjBlEhnl3+Z68DUflnUegYbLmN4ycg7Nh2w==`
-- updated: 2026-12-21
+- pinned: `6f88e7ef8561109a99a3a8340de627f79868f8ed` (verified npm gitHead of create-zudo-doc@19.3.1)
+- package: `create-zudo-doc@19.3.1`
+- integrity: `sha512-dGXIszLfMbA6NFsWQVhccFJ0NlF1bgGnhGSRFiDzgSLEG+VcNoJfq7SKk4GWf8H+ckx4+5PU3zIQ8BQDtisLBA==`
+- updated: 2026-12-26
 - files: the canonical `examples/empty/doc/` host glue; generated initializer
   template; corresponding minimal, repository-doc and LED hosts
 - sync: generate a scratch reference with `generateUpstreamScaffold()`, reconcile
@@ -34,9 +35,9 @@ initializer test fixture's ^0.1.0 references keep their existing meaning.
   docs route, `DocHistoryBoundary`, circuit stylesheet after feature CSS,
   the six direct circuit MDX bindings, and the islands import and seed.
   Keep Graphite, host navigation, source and history exclusions, and strict links.
-  The host TypeScript ^7.0.2 pin stays as create-zudo-doc 19.1.1 generates; the monorepo toolchain uses TypeScript 7.1.2.
-  create-zudo-doc 19.1.1 still generates TypeScript ^7.0.2 even though the
-  zudo-doc 19.1.1 changelog names a ^7.1.2 floor.
+  The host TypeScript ^7.0.2 pin stays as create-zudo-doc 19.3.1 generates; the monorepo toolchain uses TypeScript 7.1.2.
+  create-zudo-doc 19.3.1 still generates TypeScript ^7.0.2. Hosts now install
+  `@types/node` `^26.6.12` and admit `diff` `^8.0.4 || ^9.0.0 || ^10.0.0`.
   Preserve Node 26.15.0, pnpm 11.5.2, `allowBuilds: esbuild: true` and the generated
   `minimumReleaseAge: 0` policy in the publishing runbook.
   create-zudo-doc 19 no longer emits `.npmrc`; pnpm settings live in the generated
@@ -45,24 +46,35 @@ initializer test fixture's ^0.1.0 references keep their existing meaning.
 
 ## Published upgrade impact
 
-- ZFB 10.0.1 (tag and gitHead `c7e16103064266eb0efacfed7afc2e69b9b8ef4b`)
-  writes static output under decoded UTF-8 paths. Route URLs, `route_key`, and
-  generated links keep the canonical percent-encoded form. Rebuild after
-  upgrading. `@takazudo/zfb-runtime@10.0.1` requires `@takazudo/zfb` 10.0.1
-  exactly. The WASM artifacts retain their public entry points.
+- ZFB 10.2.0 (tag v10.2.0, gitHead `7987a0f144005cfa8093beb65595a8c2c8fb489c`)
+  fails the build on previously warned page, frontmatter, island, and MDX cases.
+  `@takazudo/zfb-runtime@10.2.0` requires `@takazudo/zfb` 10.2.0 exactly. Rebuild
+  after upgrading. The WASM artifacts retain their public entry points; their
+  SHA-256 digests change with the embedded release version.
+- zudo-doc 19.3.1 raises the ZFB minimum to 10.2.0, pins `@takazudo/zdtp` 0.12.0
+  as an optional peer (`^0.11.0 || ^0.12.0`), and admits `diff` `^10.0.0`.
+  The published zudo-doc 19.3.1 tarball integrity is
+  `sha512-7fU1+cs0JuH3vh5R/zbqUcaRRa4m5iBr9sFLZeWMrBnlm6MRgxPfZ/UJcYSsW1bXrX12v4l1uQPuifXXlHRwwg==`.
+  gitHead: `6f88e7ef8561109a99a3a8340de627f79868f8ed`.
+- history-server 19.3.1 requires Node `>=26.15.0`. Integrity:
+  `sha512-TCvP+/JkpUmCEvQQlaONyHf1S/4IfomnRf7Lzz4U3EDn0szQZdC0h+QWl7q4O0Yy8oLVTcAYTzb9/CYoxKPQfw==`.
+- create-zudo-doc 19.3.1 generates `engines.node: ">=26.15.0"`, zudo-doc
+  `^19.3.1`, TypeScript `^7.0.2` and `@types/node` `^26.6.12`. This project
+  exact-pins the compatible ZFB 10.2.0 family. The generated index route, link
+  checker, TypeScript config, and Wind CSS import chain remain aligned with
+  upstream apart from the ADR-015/ADR-016 additions.
+
+Previous update (19.1.1 / 10.0.1, ADR-029):
+
+- Recorded 2026-12-21. create-zudo-doc 19.1.1 gitHead
+  `b0f0fb050e16a83dac27368819f80029cb735ed2`. ZFB 10.0.1 gitHead
+  `c7e16103064266eb0efacfed7afc2e69b9b8ef4b`.
+- ZFB 10.0.1 writes static output under decoded UTF-8 paths. Route URLs,
+  `route_key`, and generated links keep the canonical percent-encoded form.
 - zudo-doc 16 raises the Node floor to 26.13.1 and later 17.0.2 to 26.15.0.
   Version 17 removes public `routes-src` imports. Version 18 changes the
   automatic logo and favicon glyphs. Version 19 requires ZFB ^10.0.0 and
-  history-server ^19.0.0. The published zudo-doc 19.1.1 tarball integrity is
-  `sha512-Q++xcDSCkdpa0sc+Dxyit0oq6VO1mhpEwkY+tyN9x+hUZ/C2FXrQvbHxhM4L8KqW8kcLH83wfM7wDIamUl/BCA==`.
-  npm did not publish a gitHead for zudo-doc or history-server 19.1.1.
-- history-server 19.1.1 requires Node `>=26.15.0`. Integrity:
-  `sha512-sMjDu4QmUw0Ucg29GG/CZg7w3m86A/ajx944MWM63QWxb47jLln2809JT5ALGHMSycsQoJllFzS15pTUjyTGew==`.
-- create-zudo-doc 19.1.1 generates `engines.node: ">=26.15.0"`, zudo-doc
-  `^19.1.1`, TypeScript `^7.0.2` and `@types/node` `^22.0.0`. This project
-  exact-pins the compatible ZFB 10.0.1 family. The generated index route, link
-  checker, TypeScript config, and Wind CSS import chain remain aligned with
-  upstream apart from the ADR-015/ADR-016 additions.
+  history-server ^19.0.0.
 
 Previous update (15.0.1 / 8.1.2, ADR-028):
 
