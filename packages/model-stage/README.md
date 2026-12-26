@@ -7,8 +7,6 @@ definition", not by code.
 The [3D preview page](https://zudo-circuit-doc.zudolab.dev/docs/reference/model-stage/) has a live
 demo, every prop and the definition format.
 
-**Not on npm yet.** The first release is pending.
-
 ## Entry points
 
 | Import | Purpose | Needs `@takazudo/zfb` |
