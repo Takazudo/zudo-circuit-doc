@@ -651,8 +651,9 @@ function assertSearchIndex(targets: readonly ScanTarget[], model: PublicViewMode
   }
   const entries = JSON.parse(target.text) as readonly { url: string; description?: string }[];
   const componentEntries = entries.filter((entry) => entry.url.includes(GENERATED_ROUTE_PREFIX));
+  const paths = componentEntries.map(({ url }) => url.replace(/\/$/u, ""));
   const missing = model.records.filter(
-    (record) => !componentEntries.some((entry) => entry.url.endsWith(`/records/${record.identity.slug}`)),
+    (record) => !paths.some((path) => path.endsWith(`${GENERATED_ROUTE_PREFIX}records/${record.identity.slug}`)),
   );
   if (missing.length > 0) {
     fail("PUBLICATION_POLICY", `${missing.length} record(s) are not searchable`, {

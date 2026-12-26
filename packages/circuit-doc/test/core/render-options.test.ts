@@ -66,6 +66,9 @@ describe("agentResources toggle", () => {
   it("suppresses the catalog entry's agent-resource link but still names the bundle", () => {
     const withLinks = renderCatalog(model).contents;
     const withoutLinks = renderCatalog(model, off).contents;
+    assert.match(withLinks, /also links to the raw agent resource/u);
+    assert.doesNotMatch(withoutLinks, /raw agent resource/iu);
+    assert.match(withoutLinks, /Each entry links to its record page/u);
     assert.ok(withLinks.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
     assert.ok(!withoutLinks.includes("/docs/claude/skills/"));
     assert.ok(withoutLinks.includes(`\`${FIXTURE_IDS.ownerSkill}\``));

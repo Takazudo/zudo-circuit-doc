@@ -264,8 +264,10 @@ function ruleSection(
   const gloss = options.integrationDomainGloss[rule.domain];
 
   const blocks: RootContent[] = [
-    heading(2, rule.ruleId),
+    // Keep the public fragment on the evidence marker. A bare ID heading
+    // would give zfb's generated heading slug the very same ID.
     evidenceAnchor(rule.anchor),
+    heading(2, joinSafe([literal("Integration rule:"), rule.ruleId], " ")),
     ...(gloss === undefined
       ? []
       : [paragraph([strong(literal("What this rule asks:")), space(), text(literal(gloss))])]),
@@ -384,8 +386,8 @@ function calculationBlock(
   index: RecordIndex,
 ): RootContent[] {
   const blocks: RootContent[] = [
-    heading(4, calculation.calculationId),
     evidenceAnchor(calculation.anchor),
+    heading(4, joinSafe([literal("Calculation:"), calculation.calculationId], " ")),
     paragraph(field("Expression", [code(calculation.expression)])),
     paragraph(field("Result", [code(calculation.resultKey)])),
     paragraph([strong(literal("Conditions:")), space(), text(calculation.conditions)]),
