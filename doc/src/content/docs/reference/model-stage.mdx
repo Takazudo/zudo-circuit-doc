@@ -23,8 +23,8 @@ records.
 - **Anywhere else**, see [Use it in plain HTML](#use-it-in-plain-html).
 
 :::note
-`@takazudo/zudo-model-stage` is not on npm yet, and `<ModelStage>` has not been part of a released
-`@takazudo/zudo-circuit-doc`. The install commands on this page work after the first release.
+`@takazudo/zudo-model-stage` is on npm. `<ModelStage>` is not yet part of a released
+`@takazudo/zudo-circuit-doc`: version 0.6.0 does not contain it, and the next release will.
 :::
 
 ## Show one model file
@@ -132,7 +132,7 @@ Without JavaScript or WebGL the title and the model link remain.
 
 ## Use it in a zfb site
 
-The site needs `@takazudo/zfb` 10. Install the package (not on npm yet):
+The site needs `@takazudo/zfb` 10. Install the package:
 
 ```sh
 pnpm add @takazudo/zudo-model-stage
@@ -166,8 +166,14 @@ export const chromeBindings = defineChromeBindings({ mdxExtras: { ModelStage } }
 ## Use it in plain HTML
 
 The package's `standalone/` folder is a finished browser build with three.js inside. Copy the whole
-folder to any web server; it needs no build step. Until the package is on npm, build it from a
-checkout with `pnpm --filter @takazudo/zudo-model-stage build`.
+folder to any web server; it needs no build step. To get the folder without installing anything,
+download the package and unpack it:
+
+```sh
+npm pack @takazudo/zudo-model-stage
+tar -xzf takazudo-zudo-model-stage-*.tgz
+cp -r package/standalone ./standalone
+```
 
 ```html
 <!doctype html>
