@@ -21,7 +21,7 @@ For names, agent choices, and other options, see the
 
 ## From source
 
-To try changes that are not on npm yet, build and pack all three packages from a checkout of
+To try changes that have not been released yet, build and pack all three packages from a checkout of
 [Takazudo/zudo-circuit-doc](https://github.com/Takazudo/zudo-circuit-doc). Run these commands
 from the repository root:
 
@@ -53,9 +53,10 @@ pnpm dev
 
 The absolute `file:` path makes the initializer write the local runtime tarball into both the
 root `package.json` and `doc/package.json`. The runtime depends on
-`@takazudo/zudo-model-stage`, which is not on npm yet, so the override points it at the local
-tarball; `--no-install` leaves time to add it before `pnpm install`. The example uses `--no-git`
-so a temporary trial does not create a commit; omit it if you want the initial commit.
+`@takazudo/zudo-model-stage`, and without the override pnpm would install the released version from
+npm instead of your local tarball; `--no-install` leaves time to add it before `pnpm install`. The
+example uses `--no-git` so a temporary trial does not create a commit; omit it if you want the
+initial commit.
 
 `pnpm circuit:doctor` should report `node`, `config`, and `python` as `ok`. Optional tools may
 show as missing. [The first run](./first-run.mdx) explains those results.

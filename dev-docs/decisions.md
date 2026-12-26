@@ -707,8 +707,9 @@ never published a `./stage` export and does not have one.
   keeps its own theme.
 - **Release order is model-stage, runtime, initializer.** The runtime gate requires
   the model-stage version at that commit to be on npm, tagged and released on
-  GitHub. The first publish is manual; see [publishing](./publishing.md).
+  GitHub. The first publish (0.1.0, 2026-12-26) was manual; see [publishing](./publishing.md).
 
-Until the first publish, a consumer of packed tarballs needs a pnpm override for
-`@takazudo/zudo-model-stage`. `scripts/verify-pack.mjs` adds it to every local
-flow, and `--published-runtime` still installs from the registry only.
+A consumer of packed tarballs needs a pnpm override for
+`@takazudo/zudo-model-stage`, or it gets the released version from npm instead of
+the local one. `scripts/verify-pack.mjs` adds the override to every local flow,
+and `--published-runtime` still installs from the registry only.
