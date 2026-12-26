@@ -4,6 +4,33 @@ All notable changes to `@takazudo/zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.6.1] - 2026-12-27
+
+## Breaking changes
+
+- The runtime now requires `@takazudo/zudo-doc` `^19.3.1` and `@takazudo/zfb` `^10.2.0`.
+  Upgrade the history server with zudo-doc and the ZFB runtime and Markdown WASM
+  packages with ZFB. Hosts pinned to 19.1.1 and 10.0.1 need these updates before
+  installing this release.
+
+## Added
+
+- Authored MDX pages can use `ModelStage` for interactive 3D previews with layers,
+  sections and scenes. The runtime includes `@takazudo/zudo-model-stage` `^0.2.0`
+  and exposes the component through `./ui` and `./mdx-extras`.
+
+## Fixes
+
+- Catalog and landing pages no longer promise links to raw evidence bundles
+  when agent resources are disabled or the owner is unavailable.
+- Integration rule and calculation links now target unique evidence markers.
+  Generation rejects IDs reserved by the documentation shell. If generation
+  reports a collision, rename the conflicting ID and update its references.
+- Publication scans accept record paths with or without a trailing slash.
+  URLs that mention the record only in a query or fragment no longer count.
+- A delayed close event no longer dismisses a reopened preview. Closing an
+  enlarged preview returns keyboard focus to its trigger.
+
 ## [0.6.0] - 2026-12-21
 
 This release updates the host architecture in [#190](https://github.com/Takazudo/zudo-circuit-doc/pull/190).
