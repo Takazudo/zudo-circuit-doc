@@ -724,10 +724,9 @@ create-zudo-doc 19.3.1, and the monorepo's TypeScript 7.1.2. Hosts install
 19.3.1 scaffold. See [published file and source provenance](../ZUDO_DEPS_PINS.md).
 
 ZFB 10.2.0 fails the build on previously warned page, frontmatter, island, and
-MDX cases. Rebuild after upgrading. `@takazudo/mdx-formatter` stays 1.3.2 in
-this change; the 2.0.0 formatter bump is a separate formatting-only commit.
-`mdast-util-to-markdown` stays 2.1.2 so LED goldens keep their escaped
-underscores. three stays 0.187.0. The isolated docs-deploy lock keeps `cf`
-1.0.0.
+MDX cases. Rebuild after upgrading. `@takazudo/mdx-formatter` 2.0.0 is adopted
+in a following formatting-only commit. `mdast-util-to-markdown` stays 2.1.2 so
+LED goldens keep their escaped underscores. three stays 0.187.0. The isolated
+docs-deploy lock keeps `cf` 1.0.0.
 
 No test, scanner policy, canary, frozen corpus or generated evidence is weakened.

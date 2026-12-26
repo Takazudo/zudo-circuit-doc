@@ -69,7 +69,7 @@ The dependency versions below are exact-pinned across the whole repo — do not 
 | --- | --- |
 | `@takazudo/zudo-doc`, `@takazudo/zudo-doc-history-server`, `create-zudo-doc` | 19.3.1 |
 | `@takazudo/zfb`, `@takazudo/zfb-runtime`, `@takazudo/zfb-md-wasm` | 10.2.0 |
-| `@takazudo/mdx-formatter` | 1.3.2 |
+| `@takazudo/mdx-formatter` | 2.0.0 |
 | pnpm (`packageManager`, via corepack) | 11.5.2 |
 | Node | >=26.15.0 (26 LTS) |
 | Python | >=3.10 (stdlib only) |
