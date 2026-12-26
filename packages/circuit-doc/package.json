@@ -79,16 +79,16 @@
     "three": "0.187.0"
   },
   "peerDependencies": {
-    "@takazudo/zfb": "^10.0.1",
-    "@takazudo/zudo-doc": "^19.1.1"
+    "@takazudo/zfb": "^10.2.0",
+    "@takazudo/zudo-doc": "^19.3.1"
   },
   "devDependencies": {
     "typescript": "7.1.2",
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "@types/mdast": "^4.0.0",
     "@types/three": "0.187.0",
     "esbuild": "^0.28.0",
-    "@takazudo/zfb": "10.0.1",
-    "@takazudo/zudo-doc": "19.1.1"
+    "@takazudo/zfb": "10.2.0",
+    "@takazudo/zudo-doc": "19.3.1"
   }
 }
