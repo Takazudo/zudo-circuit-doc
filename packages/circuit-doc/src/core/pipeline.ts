@@ -120,17 +120,32 @@ export function assertAnchorIntegrity(
     ]);
   }
 
-  // The integration page is the one page whose anchors come from neither a
-  // record nor an interaction: a rule anchor and a conditioned-calculation
-  // anchor are both ids on that single document, so uniqueness among them is
-  // the invariant that keeps a `#rule-…` or `#calc-…` deep link unambiguous.
+  // The integration index, rules and calculations share a document with
+  // zudo-doc 19.3.1's layout, loading overlay and optional header controls.
+  // Recheck these shell-owned IDs on upgrades. Custom chrome can add others.
+  const integrationIds = model.integration.flatMap((rule) => [
+    rule.anchor,
+    ...rule.calculations.map((calculation) => calculation.anchor),
+  ]);
   assertUnique("anchor on the integration page", [
     INTEGRATION_INDEX_ANCHOR,
-    ...model.integration.map((rule) => rule.anchor),
-    ...model.integration.flatMap((rule) =>
-      rule.calculations.map((calculation) => calculation.anchor),
-    ),
+    "desktop-sidebar",
+    "page-loading-overlay",
+    "design-token-trigger",
+    "ai-chat-trigger",
+    "zd-theme-pack-dialog-title",
+    ...integrationIds,
   ]);
+  // Hydration adds numbered branch tips, search lists and their result rows.
+  // Match only the generated forms, not every ID sharing a prefix.
+  for (const id of integrationIds) {
+    if (
+      /^zd-(?:sidebar-tip|search-results)-[1-9]\d*$/u.test(id) ||
+      /^zd-search-results-[1-9]\d*-(?:0|[1-9]\d*)$/u.test(id)
+    ) {
+      fail("IDENTITY_COLLISION", "integration anchor is reserved by the documentation shell", { id });
+    }
+  }
 
   const interactionByAnchor = new Map<string, string>();
   for (const record of model.records) {

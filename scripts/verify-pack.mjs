@@ -1172,10 +1172,26 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
     }));
     selection.expect.integrationRules = rules.length;
     await writeFile(selectionPath, JSON.stringify(selection));
-    await writeFile(path.join(hostDir, ".claude/skills/circuit-spec-integration/references/rules.json"),
-      JSON.stringify({ schema_version: 1, rules }));
+    const rulesPath = path.join(hostDir, ".claude/skills/circuit-spec-integration/references/rules.json");
+    for (const [entry, key, id] of [
+      [rules[0], "rule_id", "desktop-sidebar"],
+      [rules[3].conditioned_calculations[0], "calculation_id", "page-loading-overlay"],
+    ]) {
+      const original = entry[key];
+      entry[key] = id;
+      await writeFile(rulesPath, JSON.stringify({ schema_version: 1, rules }));
+      const result = await runCapture(PNPM[0], [...PNPM.slice(1), "run", "circuit:generate"], hostDir);
+      assert(result.status !== 0 && result.stderr.includes("IDENTITY_COLLISION") && result.stderr.includes(id),
+        `expected generation to reject #${id}, got ${result.status}\n${result.stderr}`);
+      entry[key] = original;
+    }
+    await writeFile(rulesPath, JSON.stringify({ schema_version: 1, rules }));
     await runHeavy("verify-pack:integration-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
-    assertIntegrationFragments(hostDir, { generatedContent: "doc/src/content/docs/components", dist: "doc/dist" });
+    const expectedIds = rules.flatMap((rule) => [
+      rule.rule_id, ...(rule.conditioned_calculations ?? []).map((entry) => entry.calculation_id),
+    ]);
+    assertIntegrationFragments(hostDir, { generatedContent: "doc/src/content/docs/components", dist: "doc/dist" },
+      ["integration-index", ...expectedIds]);
     pass("INTEGRATION-IDS", "rule, calculation and static heading collisions avoided");
   });
 

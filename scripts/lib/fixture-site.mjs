@@ -425,11 +425,14 @@ function packageRootFromResolved(resolvedFile, pkgName) {
 
 // A link checker accepts duplicate targets. Compare the page's canonical
 // fragments with the actual HTML, including zfb's automatic heading IDs.
-export function assertIntegrationFragments(outDir, docs) {
+export function assertIntegrationFragments(outDir, docs, expectedIds = []) {
   const mdx = readFileSync(path.join(outDir, docs.generatedContent, "integration/index.mdx"), "utf8");
   const html = readFileSync(path.join(outDir, docs.dist, "docs/components/integration/index.html"), "utf8");
   const anchors = [...mdx.matchAll(/<EvidenceAnchor id="([^"]+)"/gu)];
   if (!anchors.some(([, id]) => id !== "integration-index")) throw new Error("Missing integration evidence anchors");
+  for (const id of expectedIds) {
+    if (!anchors.some(([, anchor]) => anchor === id)) throw new Error(`Missing generated integration anchor #${id}`);
+  }
   // Minified HTML can omit quotes around IDs.
   const ids = [...html.matchAll(/<[a-z][^>]*?\sid=["']?([^"'\s>]+)/gu)].map((match) => match[1]);
   for (const [, anchor] of anchors) {

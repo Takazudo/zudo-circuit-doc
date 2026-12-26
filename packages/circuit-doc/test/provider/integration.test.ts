@@ -448,11 +448,31 @@ describe("record pages link back to the rules that name them", () => {
     assert.equal(index.rulesByRecordId.get("rec-fixture-nobody"), undefined);
   });
 
-  it("reserves the integration index alongside the evidence IDs", () => {
-    const integration = project((rules) => rules.map((rule) =>
-      rule.rule_id === "rule-fixture-chain" ? { ...rule, rule_id: INTEGRATION_INDEX_ANCHOR } : rule,
-    ));
-    throwsWith(() => assertAnchorIntegrity({ ...model, integration }), "IDENTITY_COLLISION");
+  for (const id of [
+    INTEGRATION_INDEX_ANCHOR, "desktop-sidebar", "page-loading-overlay",
+    "design-token-trigger", "ai-chat-trigger", "zd-theme-pack-dialog-title",
+    "zd-sidebar-tip-1", "zd-search-results-12", "zd-search-results-1-0",
+  ]) {
+    it(`reserves #${id} for both rules and calculations`, () => {
+      const ruleCollision = project((rules) => rules.map((rule) =>
+        rule.rule_id === "rule-fixture-chain" ? { ...rule, rule_id: id } : rule,
+      ));
+      const calculationCollision = project((rules) => rules.map((rule) => ({
+        ...rule,
+        conditioned_calculations: rule.conditioned_calculations?.map((entry) =>
+          entry.calculation_id === "calc-fixture-current" ? { ...entry, calculation_id: id } : entry,
+        ) ?? [],
+      })));
+      for (const integration of [ruleCollision, calculationCollision]) {
+        throwsWith(() => assertAnchorIntegrity({ ...model, integration }), "IDENTITY_COLLISION");
+      }
+    });
+  }
+
+  it("allows evidence names similar to shell IDs", () => {
+    const ids = ["desktop-sidebar-left", "zd-sidebar-tip-1-note", "zd-search-results-1-extra"];
+    const integration = project((rules) => rules.map((rule, i) => ({ ...rule, rule_id: ids[i]! })));
+    assertAnchorIntegrity({ ...model, integration });
   });
 
   it("keeps rule and calculation anchors unique across the integration page", () => {
