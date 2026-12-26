@@ -20,7 +20,7 @@ import { assertUnique } from "./ids.ts";
 import { assertLinkIntegrity } from "./links.ts";
 import { PublicationPolicy, type PreflightReport } from "./publication.ts";
 import { renderCatalog } from "./render/catalog.ts";
-import { renderIntegration } from "./render/integration.ts";
+import { INTEGRATION_INDEX_ANCHOR, renderIntegration } from "./render/integration.ts";
 import { renderLanding } from "./render/landing.ts";
 import { renderRecord, renderRecordsIndex } from "./render/record.ts";
 import {
@@ -125,6 +125,7 @@ export function assertAnchorIntegrity(
   // anchor are both ids on that single document, so uniqueness among them is
   // the invariant that keeps a `#rule-…` or `#calc-…` deep link unambiguous.
   assertUnique("anchor on the integration page", [
+    INTEGRATION_INDEX_ANCHOR,
     ...model.integration.map((rule) => rule.anchor),
     ...model.integration.flatMap((rule) =>
       rule.calculations.map((calculation) => calculation.anchor),

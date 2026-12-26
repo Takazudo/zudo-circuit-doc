@@ -119,6 +119,22 @@ export function renderIntegration(
     ...agentResourceSection(rules, options),
   ];
 
+  // zfb prefixes nested heading IDs with their h2 slug. If an evidence ID
+  // starts with the same word, number that section so the whole heading
+  // hierarchy starts with a digit. Canonical anchors always start with a letter.
+  const initials = new Set(rules.flatMap((rule) =>
+    [rule.anchor, ...rule.calculations.map((entry) => entry.anchor)].map((id) => id.split("-")[0]),
+  ));
+  let section = 0;
+  for (const block of body) {
+    if (block.type !== "heading" || block.depth !== 2) continue;
+    section++;
+    const title = block.children[0];
+    if (title?.type === "text" && initials.has(title.value.toLowerCase().split(" ")[0])) {
+      title.value = `${section} — ${title.value}`;
+    }
+  }
+
   return buildPage(
     "integration/index.mdx",
     {

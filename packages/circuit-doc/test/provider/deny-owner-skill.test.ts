@@ -105,6 +105,18 @@ describe("owner skill and package membership DENY projection", () => {
     }
   });
 
+  it("does not promise links to denied owners in either resource mode", () => {
+    const { model, policy } = projectFixture(DENY_OWNER_MATRIX);
+    for (const options of [AGENT_RESOURCES_OFF, DEFAULT_RENDER_OPTIONS]) {
+      const landing = renderLanding(model, policy, options).contents;
+      assert.doesNotMatch(landing, /Each record page links|whole published set starts here/u);
+      for (const page of [landing, renderCatalog(model, options).contents]) {
+        assert.ok(!page.includes(RECORD_OWNER));
+        assert.ok(!page.includes("/docs/claude/skills/"));
+      }
+    }
+  });
+
   it("shows the missing integration owner with either agent-resource setting", () => {
     const { model } = projectFixture(DENY_OWNER_MATRIX);
     const recordIndex = buildRecordIndex(model);

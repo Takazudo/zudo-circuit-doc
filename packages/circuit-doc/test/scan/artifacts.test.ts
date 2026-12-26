@@ -158,8 +158,15 @@ describe("record search URLs", () => {
     await writeFile(file, JSON.stringify(entries.map((entry) => ({ ...entry, url: entry.url + "/" }))));
     await scan();
 
+    await writeFile(file, JSON.stringify(entries.map((entry) => ({ ...entry, url: entry.url + "/?q=x#details" }))));
+    await scan();
+
     const first = entries[0]!;
     for (const url of [
+      "/guide?q=" + first.url + "/",
+      "/guide#" + first.url + "/",
+      "/guide" + first.url + "/",
+      first.url + "/nested/",
       first.url + "//",
       first.url + "-other/",
       first.url.replace("/components/", "/guide/") + "/",

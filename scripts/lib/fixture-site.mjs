@@ -423,13 +423,13 @@ function packageRootFromResolved(resolvedFile, pkgName) {
   return resolvedFile.slice(0, index + marker.length);
 }
 
-// A link checker accepts duplicate targets. Compare the LED page's canonical
+// A link checker accepts duplicate targets. Compare the page's canonical
 // fragments with the actual HTML, including zfb's automatic heading IDs.
-function assertIntegrationFragments(outDir, docs) {
+export function assertIntegrationFragments(outDir, docs) {
   const mdx = readFileSync(path.join(outDir, docs.generatedContent, "integration/index.mdx"), "utf8");
   const html = readFileSync(path.join(outDir, docs.dist, "docs/components/integration/index.html"), "utf8");
-  const anchors = [...mdx.matchAll(/<EvidenceAnchor id="((?:rule|calc)-[^"]+)"/gu)];
-  if (anchors.length === 0) throw new Error("LED integration page has no rule or calculation anchors");
+  const anchors = [...mdx.matchAll(/<EvidenceAnchor id="([^"]+)"/gu)];
+  if (!anchors.some(([, id]) => id !== "integration-index")) throw new Error("Missing integration evidence anchors");
   // Minified HTML can omit quotes around IDs.
   const ids = [...html.matchAll(/<[a-z][^>]*?\sid=["']?([^"'\s>]+)/gu)].map((match) => match[1]);
   for (const [, anchor] of anchors) {
