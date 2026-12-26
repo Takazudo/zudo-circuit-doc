@@ -54,6 +54,16 @@ const policy = fullPublishPolicy();
 describe("agentResources toggle", () => {
   const off: RenderOptions = { ...DEFAULT_RENDER_OPTIONS, agentResources: false };
 
+  it("describes only available resources on empty and populated landing pages", () => {
+    for (const corpus of [denseModel(0), model]) {
+      const enabled = renderLanding(corpus, policy).contents;
+      const disabled = renderLanding(corpus, policy, off).contents;
+      assert.match(enabled, /Browse the raw agent resources/u);
+      assert.match(disabled, /not linked from this site/u);
+      assert.doesNotMatch(disabled, /Each record page links|whole published set starts here|\/docs\/claude/u);
+    }
+  });
+
   it("suppresses the landing hub link but keeps the section", () => {
     const withLinks = renderLanding(model, policy).contents;
     const withoutLinks = renderLanding(model, policy, off).contents;
@@ -66,6 +76,9 @@ describe("agentResources toggle", () => {
   it("suppresses the catalog entry's agent-resource link but still names the bundle", () => {
     const withLinks = renderCatalog(model).contents;
     const withoutLinks = renderCatalog(model, off).contents;
+    assert.match(withLinks, /also links to the raw agent resource/u);
+    assert.doesNotMatch(withoutLinks, /raw agent resource/iu);
+    assert.match(withoutLinks, /Each entry links to its record page/u);
     assert.ok(withLinks.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
     assert.ok(!withoutLinks.includes("/docs/claude/skills/"));
     assert.ok(withoutLinks.includes(`\`${FIXTURE_IDS.ownerSkill}\``));

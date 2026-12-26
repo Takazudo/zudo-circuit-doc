@@ -1154,6 +1154,31 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
     },
   );
 
+  // Use the disposable host to exercise IDs that match both top-level and
+  // nested zfb heading slugs. Strict link checking alone accepts duplicates.
+  await scenario("INTEGRATION-IDS", "canonical fragments have one built target", async () => {
+    const { assertIntegrationFragments } = await import("./lib/fixture-site.mjs");
+    const selectionPath = path.join(hostDir, "circuit/publication/selection.json");
+    const selection = await readJson(selectionPath);
+    const facts = ["fact-tmp1075-manufacturer"];
+    const rules = ["rule-demo", "integration-rule-rule-demo", "legend", "rule-other"].map((rule_id) => ({
+      rule_id, domain: "fixture", record_ids: ["rec-tmp1075dr"], fact_ids: facts,
+      conditions: "Fixture only", verdict: "UNSOURCED", refusal: "No conclusion.",
+    }));
+    rules[3].conditioned_calculations = [
+      "calc-demo", "integration-rule-rule-other-conditioned-calculations-calculation-calc-demo",
+    ].map((calculation_id) => ({
+      calculation_id, fact_ids: facts, expression: "1 + 1", result_key: "total", total: 2, conditions: "Fixture only",
+    }));
+    selection.expect.integrationRules = rules.length;
+    await writeFile(selectionPath, JSON.stringify(selection));
+    await writeFile(path.join(hostDir, ".claude/skills/circuit-spec-integration/references/rules.json"),
+      JSON.stringify({ schema_version: 1, rules }));
+    await runHeavy("verify-pack:integration-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    assertIntegrationFragments(hostDir, { generatedContent: "doc/src/content/docs/components", dist: "doc/dist" });
+    pass("INTEGRATION-IDS", "rule, calculation and static heading collisions avoided");
+  });
+
   // Last, because it adds a page to hostDir.
   const chromeBin = await findChrome(root);
   await scenario("MODEL-STAGE-ISLAND", "a consumer that depends only on the runtime renders and hydrates <ModelStage>", async () => {

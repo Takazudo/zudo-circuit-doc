@@ -18,3 +18,10 @@ directories within `component-spec-audit/`: `review-artifacts/` and
 otherwise publish five audit reports and a template that links to a nonexistent
 example record. Both directories remain in the frozen corpus. The same three
 independent public routing overlaps remain covered by the existing SITE policy.
+
+## Catalog and integration fragments (#188, #189)
+
+The catalog introduction qualifies raw resource links by bundle availability.
+Integration rule and calculation headings now include a label so their generated
+slugs differ from the canonical evidence IDs. Each marker precedes its heading
+so links to the original fragment include the heading in view.

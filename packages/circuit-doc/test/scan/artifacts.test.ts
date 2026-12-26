@@ -139,6 +139,47 @@ describe("authoredContentTargets", () => {
   });
 });
 
+describe("record search URLs", () => {
+  it("allows one trailing slash and still requires each component record", async () => {
+    const model = fixtureModel();
+    const paths = await writeSyntheticProject(join(scratch, "search-urls"), model);
+    const file = join(paths.distRoot, "search-index.json");
+    const entries: { url: string }[] = JSON.parse(await readFile(file, "utf8"));
+    const scan = () => runArtifactScan({
+      publicCanonicalHashes: [],
+      policy: policy(),
+      paths,
+      docsRoot: paths.docsRoot,
+      canaries: canaryFor("Search URL test canary"),
+      model,
+      agentSkillRoot: null,
+    });
+
+    await writeFile(file, JSON.stringify(entries.map((entry) => ({ ...entry, url: entry.url + "/" }))));
+    await scan();
+
+    await writeFile(file, JSON.stringify(entries.map((entry) => ({ ...entry, url: entry.url + "/?q=x#details" }))));
+    await scan();
+
+    const first = entries[0]!;
+    for (const url of [
+      "/guide?q=" + first.url + "/",
+      "/guide#" + first.url + "/",
+      "/guide" + first.url + "/",
+      first.url + "/nested/",
+      first.url + "//",
+      first.url + "-other/",
+      first.url.replace("/components/", "/guide/") + "/",
+      first.url.replace("/records/", "/other/records/"),
+      null,
+    ]) {
+      const rest = entries.slice(1);
+      await writeFile(file, JSON.stringify(url === null ? rest : [{ ...first, url }, ...rest]));
+      await rejectsWith(scan(), "PUBLICATION_POLICY", /record\(s\) are not searchable/u);
+    }
+  });
+});
+
 describe("a correctly built dist tree passes", () => {
   it("reports both tiers clean and the built pages/searchable counts", async () => {
     const model = fixtureModel();

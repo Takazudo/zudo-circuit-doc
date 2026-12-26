@@ -650,14 +650,17 @@ function assertSearchIndex(targets: readonly ScanTarget[], model: PublicViewMode
     fail("PUBLICATION_POLICY", `dist/${policy.artifacts.searchIndex} is missing`);
   }
   const entries = JSON.parse(target.text) as readonly { url: string; description?: string }[];
-  const componentEntries = entries.filter((entry) => entry.url.includes(GENERATED_ROUTE_PREFIX));
+  const paths = entries
+    .map(({ url }) => url.replace(/[?#].*$/u, "").replace(/\/$/u, ""))
+    .filter((path) => path.startsWith(GENERATED_ROUTE_PREFIX));
+  const searchable = new Set(paths);
   const missing = model.records.filter(
-    (record) => !componentEntries.some((entry) => entry.url.endsWith(`/records/${record.identity.slug}`)),
+    (record) => !searchable.has(`${GENERATED_ROUTE_PREFIX}records/${record.identity.slug}`),
   );
   if (missing.length > 0) {
     fail("PUBLICATION_POLICY", `${missing.length} record(s) are not searchable`, {
       missing: missing.map((record) => record.identity.slug).slice(0, REPORTED_LIMIT),
     });
   }
-  return componentEntries.length;
+  return paths.length;
 }

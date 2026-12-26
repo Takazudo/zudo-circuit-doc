@@ -448,6 +448,13 @@ describe("record pages link back to the rules that name them", () => {
     assert.equal(index.rulesByRecordId.get("rec-fixture-nobody"), undefined);
   });
 
+  it("reserves the integration index alongside the evidence IDs", () => {
+    const integration = project((rules) => rules.map((rule) =>
+      rule.rule_id === "rule-fixture-chain" ? { ...rule, rule_id: INTEGRATION_INDEX_ANCHOR } : rule,
+    ));
+    throwsWith(() => assertAnchorIntegrity({ ...model, integration }), "IDENTITY_COLLISION");
+  });
+
   it("keeps rule and calculation anchors unique across the integration page", () => {
     assertAnchorIntegrity(model);
     const collided = {

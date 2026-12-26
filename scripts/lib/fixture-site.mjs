@@ -423,6 +423,21 @@ function packageRootFromResolved(resolvedFile, pkgName) {
   return resolvedFile.slice(0, index + marker.length);
 }
 
+// A link checker accepts duplicate targets. Compare the page's canonical
+// fragments with the actual HTML, including zfb's automatic heading IDs.
+export function assertIntegrationFragments(outDir, docs) {
+  const mdx = readFileSync(path.join(outDir, docs.generatedContent, "integration/index.mdx"), "utf8");
+  const html = readFileSync(path.join(outDir, docs.dist, "docs/components/integration/index.html"), "utf8");
+  const anchors = [...mdx.matchAll(/<EvidenceAnchor id="([^"]+)"/gu)];
+  if (!anchors.some(([, id]) => id !== "integration-index")) throw new Error("Missing integration evidence anchors");
+  // Minified HTML can omit quotes around IDs.
+  const ids = [...html.matchAll(/<[a-z][^>]*?\sid=["']?([^"'\s>]+)/gu)].map((match) => match[1]);
+  for (const [, anchor] of anchors) {
+    const count = ids.filter((id) => id === anchor).length;
+    if (count !== 1) throw new Error(`Expected one built integration target for #${anchor}, found ${count}`);
+  }
+}
+
 /**
  * "a realpath check from the circuit package and the host resolves to the
  * same directory" (spec item 1.6): resolve `pkgName` as the `doc` host would
@@ -538,6 +553,7 @@ export async function buildFixtureSite(options) {
     const modelsRel = path.join(path.relative(outDir, path.join(outDir, resolvedConfig.docs.publicRoot)), "assets/component-previews/models");
     assertNoGoldenDrift(outDir, [generatedRel, preflightRel, modelsRel]);
     log("zero generate/models drift against the seeded LED goldens");
+    assertIntegrationFragments(outDir, resolvedConfig.docs);
 
     log("pnpm run check:site (check-built, scan, check-links --strict-anchors --strict-broken)...");
     const checkSiteResult = runPnpm(["run", "check:site"], { cwd: outDir });
