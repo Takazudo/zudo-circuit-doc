@@ -4,14 +4,27 @@ All notable changes to `@takazudo/zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
-## [0.6.1] - 2026-12-27
+## [0.7.0] - 2026-12-27
 
 ## Breaking changes
 
-- The runtime now requires `@takazudo/zudo-doc` `^19.3.1` and `@takazudo/zfb` `^10.2.0`.
-  Upgrade the history server with zudo-doc and the ZFB runtime and Markdown WASM
-  packages with ZFB. Hosts pinned to 19.1.1 and 10.0.1 need these updates before
-  installing this release.
+- The runtime raises its peer requirements from `@takazudo/zudo-doc` `^19.1.1`
+  and `@takazudo/zfb` `^10.0.1` to `^19.3.1` and `^10.2.0`, respectively.
+  Hosts pinned to the earlier versions should keep runtime `^0.6.0` until
+  they can upgrade. That range excludes 0.7.0.
+- Generation rejects integration rule and calculation IDs reserved by the
+  documentation shell. If generation reports a collision, rename the
+  conflicting ID and update its references.
+
+## Migration
+
+1. Set `@takazudo/zudo-doc` and `@takazudo/zudo-doc-history-server` to
+   `19.3.1`. Set `@takazudo/zfb`, `@takazudo/zfb-runtime` and
+   `@takazudo/zfb-md-wasm` to `10.2.0`.
+2. Change `@takazudo/zudo-circuit-doc` to `^0.7.0` in the project and
+   documentation manifests. Run `pnpm install` to update the lockfile.
+3. Run `pnpm build` to regenerate the component pages, then run
+   `pnpm check` and `pnpm check:site` to verify the project and built site.
 
 ## Added
 
@@ -24,8 +37,6 @@ The format is based on Keep a Changelog, and release notes are generated from th
 - Catalog and landing pages no longer promise links to raw evidence bundles
   when agent resources are disabled or the owner is unavailable.
 - Integration rule and calculation links now target unique evidence markers.
-  Generation rejects IDs reserved by the documentation shell. If generation
-  reports a collision, rename the conflicting ID and update its references.
 - Publication scans accept record paths with or without a trailing slash.
   URLs that mention the record only in a query or fragment no longer count.
 - A delayed close event no longer dismisses a reopened preview. Closing an
