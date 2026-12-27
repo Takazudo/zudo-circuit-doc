@@ -251,7 +251,7 @@ export function factReference(
 // --- fixed labels ----------------------------------------------------------
 
 /**
- * As-built fit state.
+ * Inventory fit state.
  *
  * `dnp` is one boolean covering two situations the project treats together —
  * a part deliberately not fitted, and one fitted by hand rather than by the
@@ -673,6 +673,7 @@ export function agentResourceDestination(record: PublicRecord): Route | null {
  * the output it always did.
  */
 export type RenderOptions = {
+  readonly inventoryProvider?: "manual" | "led-generator-v1";
   /**
    * `false` suppresses every `/docs/claude*` link this section would emit —
    * the landing hub link, the integration page's owning-bundle links and each
@@ -758,4 +759,15 @@ export function agentResourceDisabledNotice(ownerSkill: SafeText | null): Phrasi
         space(),
         text(literal("evidence bundle. Agent-resource links are disabled for this project.")),
       ];
+}
+
+/** Inventory validation alone cannot establish physical assembly. */
+export function placementScope(options: RenderOptions): string {
+  return options.inventoryProvider === "manual"
+    ? "Placements declared in the manual inventory remain unverified against the schematic and the assembled board."
+    : "The inventory lists planned placements. These do not confirm physical assembly.";
+}
+
+export function fitHeading(options: RenderOptions): string {
+  return options.inventoryProvider === "manual" ? "Declared fit" : "Fit";
 }

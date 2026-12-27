@@ -761,6 +761,8 @@ async function emptyFixtureFlow({
     const distComponents = path.join(hostDir, "doc", "dist", "docs", "components");
     const indexHtml = await readFile(path.join(distComponents, "index.html"), "utf8");
     assert(indexHtml.includes("No component record is published yet."), "built /docs/components/ page is missing the zero-state catalog copy");
+    const catalog = await readFile(path.join(distComponents, "catalog", "index.html"), "utf8");
+    assert(!/Placements declared|in the as-built design/u.test(catalog), "empty catalog claims placements");
     const recordsDir = path.join(distComponents, "records");
     if (existsSync(recordsDir)) {
       const recordEntries = await listFiles(recordsDir);
@@ -1033,6 +1035,17 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
 
   const recordHtmlPath = path.join(hostDir, "doc", "dist", "docs", "components", "records", "tmp1075dr", "index.html");
   const recordHtml = await readFile(recordHtmlPath, "utf8");
+
+  await scenario("MANUAL-FIT", "built pages qualify unverified manual placements", async () => {
+    const catalog = await readFile(path.join(hostDir, "doc", "dist", "docs", "components", "catalog", "index.html"), "utf8");
+    assert(checkOutput.includes("declared placements unverified"), "missing manual validation scope");
+    for (const [page, html] of [["catalog", catalog], ["record", recordHtml]]) {
+      assert(html.includes("Declared fit"), `${page} omits the declared fit label`);
+      assert(html.includes("manual inventory remain unverified"), `${page} omits manual placement scope`);
+      assert(!html.includes("in the as-built design"), `${page} claims physical assembly`);
+    }
+    pass("MANUAL-FIT", "catalog and record agree with manual validation scope");
+  });
 
   await scenario(
     "ISLANDS-MINIMAL",
