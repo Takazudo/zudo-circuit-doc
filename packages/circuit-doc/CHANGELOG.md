@@ -4,6 +4,15 @@ All notable changes to `@takazudo/zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.7.1] - 2026-12-27
+
+## Fixes
+
+- The component catalog and record pages now label manual fit as declared
+  and explain that the inventory leaves placements unverified against the
+  schematic and assembled board. Generator-backed pages describe planned
+  placements. Regenerate your documentation to update existing pages.
+
 ## [0.7.0] - 2026-12-27
 
 ## Breaking changes
