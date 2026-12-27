@@ -156,6 +156,7 @@ export async function mapCircuitConfig(config: ResolvedCircuitConfig): Promise<C
 
   const generatedMarker = config.docs.generatedMarker ?? undefined;
   const render: PipelineRenderOptions = {
+    inventoryProvider: config.inventoryProvider.kind,
     agentResources: config.docs.agentResources,
     integrationDomainGloss: gloss,
     // `docs.generatedNotice` wins when set explicitly. Left unset, a project

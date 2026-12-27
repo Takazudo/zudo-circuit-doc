@@ -81,7 +81,9 @@ import {
   factValueEntries,
   fitLabel,
   fitRollupLabel,
+  fitHeading,
   hasMixedFit,
+  placementScope,
   generatedNotice,
   glossFor,
   integrationRoute,
@@ -121,9 +123,9 @@ export function renderRecord(
     ...generatedNotice(options),
     ...orientation(record),
     ...subordinateSection(record),
-    ...identitySection(record),
+    ...identitySection(record, options),
     ...componentReferencesSection(record),
-    ...placementSection(record),
+    ...placementSection(record, options),
     ...coverageSection(record, index),
     ...factsSection(record),
     ...calculationSection(record, index),
@@ -309,7 +311,7 @@ function subordinateSection(record: PublicRecord): RootContent[] {
   return [heading(2, literal("Subordinate record")), paragraph(explanation)];
 }
 
-function identitySection(record: PublicRecord): RootContent[] {
+function identitySection(record: PublicRecord, options: RenderOptions): RootContent[] {
   const { identity } = record;
   const ownerSkill = ownerSkillOf(record);
   const aliases = aliasTerms(record);
@@ -331,14 +333,14 @@ function identitySection(record: PublicRecord): RootContent[] {
       ...(aliases.length === 0 ? [] : [metadataRow("Also known as", termList(aliases))]),
       ...(ownerSkill === null ? [] : [metadataRow("Owner skill", [code(ownerSkill)])]),
     ]),
-    paragraph(field("Fit", [text(fitRollupLabel(identity))])),
+    paragraph(field(fitHeading(options), [text(fitRollupLabel(identity))])),
     paragraph(field("Identity state", [text(identity.identityState)])),
     paragraph(field("Source state", [text(identity.sourceState)])),
     paragraph(field("Coverage", [text(openDomainSummary(record.coverage))])),
   ];
 }
 
-function placementSection(record: PublicRecord): RootContent[] {
+function placementSection(record: PublicRecord, options: RenderOptions): RootContent[] {
   const { placements } = record.identity;
   const mixed = hasMixedFit(record.identity);
   if (placements.length === 0) {
@@ -350,16 +352,9 @@ function placementSection(record: PublicRecord): RootContent[] {
 
   return [
     heading(2, literal("Placements")),
-    paragraph([
-      text(
-        literal(
-          "Every position this exact line occupies in the as-built design. One line may be " +
-            "placed many times and across more than one board.",
-        ),
-      ),
-    ]),
+    paragraph([text(literal(placementScope(options)))]),
     table(
-      [literal("Board"), literal("Reference designator"), ...(mixed ? [literal("Fit")] : [])],
+      [literal("Board"), literal("Reference designator"), ...(mixed ? [literal(fitHeading(options))] : [])],
       placements.map((placement) => [
         [text(placement.board)],
         [code(placement.refdes)],

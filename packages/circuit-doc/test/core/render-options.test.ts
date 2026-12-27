@@ -367,3 +367,42 @@ describe("LED-shaped options reproduce the moved gloss wording (harness for #21'
     assert.equal(first, second);
   });
 });
+
+describe("inventory placement evidence (#208)", () => {
+  const manual = { ...DEFAULT_RENDER_OPTIONS, inventoryProvider: "manual" } as const;
+  const synthetic = {
+    ...driver,
+    identity: {
+      ...driver.identity,
+      placements: [{ ...driver.identity.placements[0]!, board: literal("synthetic-unbuilt"), refdes: literal("U987") }],
+    },
+  };
+  const corpus = { ...model, records: [synthetic] };
+  const syntheticIndex = buildRecordIndex(corpus);
+
+  it("qualifies manual fit and placement claims on both pages", () => {
+    for (const page of [renderCatalog(corpus, manual), renderRecord(synthetic, syntheticIndex, manual)]) {
+      assert.match(page.contents, /U987/);
+      assert.match(page.contents, /Declared fit/);
+      assert.match(page.contents, /manual inventory remain unverified/);
+      assert.doesNotMatch(page.contents, /in the as-built design/);
+    }
+  });
+
+  it("keeps empty states free of placement claims", () => {
+    const empty = { ...driver, identity: { ...driver.identity, placements: [] } };
+    const record = renderRecord(empty, index, manual).contents;
+    assert.match(record, /No board placement is published/);
+    for (const page of [record, renderCatalog(denseModel(0), manual).contents]) {
+      assert.doesNotMatch(page, /Placements declared|in the as-built design/);
+    }
+  });
+
+  it("distinguishes generator plans from physical assembly", () => {
+    const led = { ...DEFAULT_RENDER_OPTIONS, inventoryProvider: "led-generator-v1" } as const;
+    for (const page of [renderCatalog(model, led), renderRecord(driver, index, led)]) {
+      assert.match(page.contents, /planned placements/);
+      assert.doesNotMatch(page.contents, /manual inventory|in the as-built design/);
+    }
+  });
+});

@@ -25,3 +25,9 @@ The catalog introduction qualifies raw resource links by bundle availability.
 Integration rule and calculation headings now include a label so their generated
 slugs differ from the canonical evidence IDs. Each marker precedes its heading
 so links to the original fragment include the heading in view.
+
+## Inventory placements (#208)
+
+The catalog fit glossary and the placement paragraphs in 35 records describe
+planned inventory positions. Generator specifications establish design intent
+without confirming physical assembly. Authored evidence stays unchanged.

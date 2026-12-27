@@ -78,7 +78,7 @@ describe("mapCircuitConfig", () => {
       expect: { records: 0, sources: 0, integrationRules: 0, packages: 0 },
     });
     assert.deepEqual(mapping.assets, { schema_version: 1, assets: [] });
-    assert.deepEqual(mapping.render, { agentResources: true, integrationDomainGloss: {}, generatedNotice: true });
+    assert.deepEqual(mapping.render, { inventoryProvider: "manual", agentResources: true, integrationDomainGloss: {}, generatedNotice: true });
     assert.deepEqual(mapping.reference, { enabled: false });
     assert.deepEqual(mapping.pythonMinVersion, { major: 3, minor: 10 });
     assert.equal(mapping.integrationOwnerSkill, "circuit-spec-integration");
