@@ -30,6 +30,13 @@ This repo is built by parallel `/x-wt-teams` sub-issues, each of which lists the
 
 Later sub-issues add scripts for the LED fixture, template sync, packed-consumer verification and acceptance scenarios — see the root `package.json` `scripts` table, which is pre-created in full even before every target file exists.
 
+## Documentation structure
+
+Before you add a page to the documentation site, change what a page is for, or change a category, read
+`doc/AUTHORING.md`. It is the single editorial policy: who the docs are for, what each category contains,
+and how to place a new page. Do not copy its category rules into this file. Typo, wording and formatting
+fixes skip this check.
+
 ## Releasing
 
 Use `/l-make-release` to prepare a package release and follow the

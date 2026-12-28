@@ -6,6 +6,7 @@ its documentation.
 **Documentation: <https://zudo-circuit-doc.zudolab.dev/>**
 
 [![npm: @takazudo/zudo-circuit-doc](https://img.shields.io/npm/v/@takazudo/zudo-circuit-doc?label=%40takazudo%2Fzudo-circuit-doc)](https://www.npmjs.com/package/@takazudo/zudo-circuit-doc)
+[![npm: @takazudo/zudo-model-stage](https://img.shields.io/npm/v/@takazudo/zudo-model-stage?label=%40takazudo%2Fzudo-model-stage)](https://www.npmjs.com/package/@takazudo/zudo-model-stage)
 [![npm: create-zudo-circuit-doc](https://img.shields.io/npm/v/create-zudo-circuit-doc?label=create-zudo-circuit-doc)](https://www.npmjs.com/package/create-zudo-circuit-doc)
 
 zudo-circuit-doc has three packages. The first two follow the same initializer/runtime split as
@@ -13,7 +14,7 @@ zudo-circuit-doc has three packages. The first two follow the same initializer/r
 
 - **[`create-zudo-circuit-doc`](https://www.npmjs.com/package/create-zudo-circuit-doc)** creates a new circuit project.
 - **[`@takazudo/zudo-circuit-doc`](https://www.npmjs.com/package/@takazudo/zudo-circuit-doc)** is the runtime the project depends on: its commands, evidence checks and component pages.
-- **[`@takazudo/zudo-model-stage`](./packages/model-stage)** is the interactive 3D preview inside the runtime. It has no circuit code and also works alone, in any zfb site or in plain HTML. It is not on npm yet.
+- **[`@takazudo/zudo-model-stage`](https://www.npmjs.com/package/@takazudo/zudo-model-stage)** is the interactive 3D preview inside the runtime. It has no circuit code and also works alone, in any zfb site or in plain HTML. [Try the live demo](https://zudo-circuit-doc.zudolab.dev/docs/model-viewer/live-demo/).
 
 A new project opens as useful documentation before it contains any component, board, KiCad file
 or firmware. It gives you a project brief, an agent workflow, an initially empty component
@@ -40,6 +41,7 @@ write the project brief, and add a component once you know its exact part number
 - [Getting Started](https://zudo-circuit-doc.zudolab.dev/docs/getting-started/): create a project and run it for the first time
 - [Concepts](https://zudo-circuit-doc.zudolab.dev/docs/concepts/): the evidence, publication, CAD and file-ownership rules
 - [Workflows](https://zudo-circuit-doc.zudolab.dev/docs/workflows/): the tasks an agent carries out in a generated project
+- [3D Viewer](https://zudo-circuit-doc.zudolab.dev/docs/model-viewer/): show 3D models on your pages, in any zfb site, or in plain HTML
 - [Reference](https://zudo-circuit-doc.zudolab.dev/docs/reference/): commands, configuration, schemas and generated files
 - [Changelog](https://zudo-circuit-doc.zudolab.dev/docs/changelog/)
 
