@@ -21,4 +21,4 @@ minimumReleaseAgeExclude:
   - "@takazudo/zudo-doc-history-server"
   - "create-zudo-doc"
   - "@takazudo/mdx-formatter"
-  - '@takazudo/zfb-slugify@10.0.1'
+  - '@takazudo/zfb-slugify@10.2.0'

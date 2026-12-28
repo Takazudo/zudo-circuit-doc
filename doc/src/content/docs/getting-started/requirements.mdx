@@ -1,44 +1,41 @@
 ---
 title: Requirements
-description: What has to be installed to work on a generated zudo-circuit-doc project, and what is optional.
+description: What you must install to work on a generated project, and what is optional.
 sidebar_position: 2
 ---
 
-A generated project only *requires* a small toolchain. Install Node.js **26 LTS (`>=26.15.0`)**,
-Python **3.10 or newer** (standard library only), and pnpm through Corepack before creating
-one. Everything else — Docker, Chrome, a
-package manager for CAD imports — is needed for one specific optional capability, and its absence
-never breaks the documentation build.
+Install three tools before you create a project: Node.js, pnpm and Python. Every other tool belongs
+to one optional capability, and its absence never breaks the documentation build.
 
 ## Required
 
 | Tool | Version | Used for |
 | --- | --- | --- |
-| [Node.js](https://nodejs.org/) | 26 LTS (`>=26.15.0`) | Everything: the CLI, the doc-site build, native TypeScript type stripping for `circuit.config.ts` |
-| [pnpm](https://pnpm.io/) | 11.5.2 (via [Corepack](https://nodejs.org/api/corepack.html)) | Install and every project script (`pnpm install`, `pnpm dev`, …) |
+| [Node.js](https://nodejs.org/) | 26 LTS (`>=26.15.0`) | Everything: the CLI, the site build, and native TypeScript type stripping for `circuit.config.ts` |
+| [pnpm](https://pnpm.io/) | 11.5.2 (via [Corepack](https://nodejs.org/api/corepack.html)) | Installing, and every project script (`pnpm install`, `pnpm dev`, …) |
 | [Python](https://www.python.org/) | ≥3.10, standard library only | The canonical evidence validator (`pnpm circuit:check`) |
 
-Node's native TypeScript type stripping is why `circuit.config.ts` loads with no build step, and
-why the runtime package ships compiled JavaScript instead of `.ts` sources (type stripping only
-works outside `node_modules`) — see [Ownership and upgrades](../concepts/ownership-and-upgrades.mdx).
+:::note[Why Node.js 26]
+Native type stripping lets `circuit.config.ts` load with no build step. Type stripping only works
+outside `node_modules`, so the runtime package ships compiled JavaScript instead of `.ts` sources.
+See [Ownership and upgrades](../concepts/ownership-and-upgrades.mdx).
+:::
 
 ## Optional
 
-Nothing below is needed to install, generate, or build a project's documentation. Each row names
-the one command that needs it; every other command works without it, and `pnpm circuit:doctor`
-reports each one as present or missing without failing the run.
+You need nothing below to install, generate or build a project's documentation. Each row names the
+one operation that needs the tool. Every other command works without it, and `pnpm circuit:doctor`
+reports each optional tool as present or missing without failing.
 
 | Tool | Needed for | If missing |
 | --- | --- | --- |
-| [git](https://git-scm.com/) | The initializer's default initial commit and documentation history | Pass `--no-git` when creating a project; `pnpm circuit:doctor` reports Git as informational |
-| Docker + the pinned KiCad container image | `zudo-circuit-doc footprints generate` (rendering footprint preview SVGs) | Exit `4` ("not run"); `footprints check` and everything else still works |
-| Chrome (or `CHROME_BIN`) | `zudo-circuit-doc check-browser` (browser smoke of the built site) | Exit `4` ("not run") |
-| Network access | Acquiring datasheets/CAD assets, and `validate --online` / `--refresh-source` | Those specific agent operations fail; the documentation build itself never goes online |
+| [git](https://git-scm.com/) | The initializer's default initial commit, and documentation history | Pass `--no-git` when you create a project. `pnpm circuit:doctor` reports Git as informational |
+| Docker and the pinned KiCad container image | `zudo-circuit-doc footprints generate`, which renders footprint preview SVGs | Exit `4` ("not run"). `footprints check` and everything else still works |
+| Chrome (or `CHROME_BIN`) | `zudo-circuit-doc check-browser`, the browser smoke test of the built site | Exit `4` ("not run") |
+| Network access | Acquiring datasheets and CAD assets, and `validate --online` / `--refresh-source` | Those agent operations fail. The documentation build itself never goes online |
 | [`easyeda2kicad`](https://pypi.org/project/easyeda2kicad/) | Importing EasyEDA/LCSC CAD assets as a starting point (Workflow D) | Use another CAD source, or skip CAD for that component |
 
-See [Reference → Capability & tool matrix](../reference/capability-matrix.mdx) for the same
-information broken down by every CLI command, and [Getting Started → The first run](./first-run.mdx)
-for what `pnpm circuit:doctor` actually prints.
+Nothing in this list needs credentials, and the initializer does not configure a deploy target.
 
-No credentials are required for anything in this list, and the initializer does not configure a
-deploy target.
+The [capability and tool matrix](../reference/capability-matrix.mdx) has the same information for
+every CLI command. [The first run](./first-run.mdx) shows what `pnpm circuit:doctor` prints.

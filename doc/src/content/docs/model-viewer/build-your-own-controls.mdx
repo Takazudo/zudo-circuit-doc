@@ -1,0 +1,148 @@
+---
+title: Build your own controls
+description: Draw the model with the engine alone, and connect it to your own buttons.
+sidebar_position: 8
+---
+
+`@takazudo/zudo-model-stage/engine` draws a model without the panel and toolbar. You keep the state
+and send it to the stage, so any control you write can change any part of the view.
+
+List `@takazudo/zudo-model-stage` in your project's own dependencies, also in a circuit project that
+already gets it through the runtime.
+
+## Draw a stage
+
+`createStage` puts a definition and a state into an element. `setState` moves it to the next state,
+and the stage works out what changed.
+
+```ts
+import { initialState, parseStageDefinition } from "@takazudo/zudo-model-stage";
+import { createStage } from "@takazudo/zudo-model-stage/engine";
+import "@takazudo/zudo-model-stage/styles.css";
+
+const element = document.querySelector<HTMLElement>("#viewer")!;
+const response = await fetch("/models/demo-module.stage.json");
+const parsed = parseStageDefinition(await response.json());
+// createStage reads source URLs relative to the page, not to the definition file.
+const definition = {
+  ...parsed,
+  sources: parsed.sources.map((source) => ({ ...source, url: new URL(source.url!, response.url).href })),
+};
+
+let state = initialState(definition);
+const stage = await createStage(element, { definition, state });
+
+stage.setState((state = { ...state, explode: 1 }));
+stage.goTo("front");
+stage.dispose();
+```
+
+The element needs a size, and the canvas must fill it. `styles.css` places the labels for dimensions,
+measurements and notes:
+
+```css
+#viewer {
+  position: relative;
+  height: 32rem;
+}
+
+#viewer > canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+```
+
+## Change the state
+
+`initialState(definition)` returns the starting state. Copy it and change what you need:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `layers` | object | `show`, `ghost` or `hide` by layer ID |
+| `isolate` | `{ kind, id }` or `null` | `kind` is `layer` or `part`. Everything else turns see-through |
+| `hiddenParts` | string[] | Names of hidden parts |
+| `filtersOff` | string[] | IDs of filters that are switched off |
+| `explode` | number | 0 to 1 |
+| `section` | section or `null` | See [section](./stage-definition.mdx#scenes-section) |
+| `shading`, `projection`, `background` | string | See [look](./stage-definition.mdx#look) |
+| `grid`, `shadow`, `dimensions`, `notes` | boolean | What is drawn around the model |
+| `selected` | string or `null` | Name of the selected part |
+
+`applyScene(state, definition, scene)` returns the state for a scene. Move the camera to the scene's
+view yourself, with `stage.goTo`. `encodeState` and `decodeState` turn a state, and a camera, into text
+for a URL and back.
+
+## Options and methods
+
+`createStage(element, options)` needs `definition` and `state`. The other options are optional:
+
+| Option | Use it to |
+| --- | --- |
+| `pageTheme` | Say whether the page is `light` or `dark`, for the `auto` background |
+| `objects` | Pass three.js objects that you built. See [generated geometry](#show-generated-geometry) |
+| `signal` | Cancel loading, or remove the stage, with an `AbortSignal` |
+| `reducedMotion` | Turn off animated moves |
+| `inset` | Return the width in pixels that your own panel covers on the left |
+| `onProgress` | Show download progress, as `loaded` and `total` bytes. `total` is `0` while unknown |
+| `onPick` | React to a click on a part, or on empty space (`null`) |
+| `onCamera` | Follow the camera |
+| `onInteract` | Learn that the reader started to move the model |
+| `onMeasure` | Receive a distance and its X, Y and Z parts, or `null` |
+| `onContextLost` | React when the browser drops the WebGL context |
+
+The stage that it resolves to has these members:
+
+| Member | What it does |
+| --- | --- |
+| `layers`, `parts` | List what the model contains, with the size of each part |
+| `setState(state)` | Draws a state |
+| `setPageTheme(theme)` | Tells the stage that the page's theme changed |
+| `goTo(viewId)` | Moves the camera to a view and fits the model |
+| `fit(part?)` | Frames everything visible, or one part |
+| `orbit`, `pan`, `zoom` | Move the camera by a step, for buttons and keys |
+| `camera()`, `setCamera(pose)` | Read and restore the camera |
+| `setWheelZoom(enabled)` | Chooses whether the wheel zooms the model or scrolls the page |
+| `setMeasuring(enabled)` | Turns clicks into measuring points |
+| `layout()` | Reads `inset` again after your panel opened or closed |
+| `capture()` | Returns the current picture as a PNG `Blob` |
+| `renderCount()` | Counts drawn frames, for tests |
+| `dispose()` | Releases the WebGL context and removes the canvas |
+
+## Show generated geometry
+
+A source without a `url` takes a three.js object from `objects`, for geometry that a page builds
+itself. The key is the source's `id`, and the value is a function that returns the object. Its
+coordinates count as millimetres with +Y up, unless the source sets `unit` or `up`.
+
+```ts
+import { initialState, type StageDefinition } from "@takazudo/zudo-model-stage";
+import { createStage } from "@takazudo/zudo-model-stage/engine";
+import { BoxGeometry, Mesh, MeshStandardMaterial } from "three";
+
+const definition: StageDefinition = { version: 1, title: "Block", sources: [{ id: "block" }] };
+
+const stage = await createStage(element, {
+  definition,
+  state: initialState(definition),
+  objects: { block: () => new Mesh(new BoxGeometry(40, 20, 10), new MeshStandardMaterial()) },
+});
+```
+
+:::warning[Use the same three.js version]
+Your page must resolve the same three.js as the package, exactly `0.187.0`. Two copies do not
+recognise each other's objects. In TypeScript, add the matching `@types/three` too.
+:::
+
+## Check a definition without a browser
+
+The package root holds the data side: definition, state, views and backgrounds. It never loads
+three.js, so generators and tests can import it in Node.js. `parseStageDefinition` returns the
+definition, or throws a `StageDefinitionError` that names the field.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { parseStageDefinition } from "@takazudo/zudo-model-stage";
+
+parseStageDefinition(JSON.parse(await readFile("doc/public/models/enclosure.stage.json", "utf8")));
+```

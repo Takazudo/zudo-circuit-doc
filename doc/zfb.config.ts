@@ -4,8 +4,11 @@ import { zudoDoc } from "@takazudo/zudo-doc/config";
 export default defineConfig(
   zudoDoc({
     siteName: "zudo-circuit-doc",
+    siteDescription:
+      "Build a circuit project whose decisions, component evidence and open questions stay visible in its documentation.",
     siteUrl: "https://zudo-circuit-doc.zudolab.dev",
     sitemap: true,
+    githubUrl: "https://github.com/Takazudo/zudo-circuit-doc",
     favicon: {
       svg: "/favicon.svg",
       ico: "/favicon.ico",
@@ -26,6 +29,45 @@ export default defineConfig(
     cjkFriendly: true,
     dynamicPageTransition: true,
     docHistory: true,
+    docMetainfo: true,
+    bodyFootUtilArea: { docHistory: true, viewSourceLink: true },
+    home: {
+      image: {
+        src: "/img/hero-light.png",
+        darkSrc: "/img/hero-dark.png",
+        width: 1200,
+        height: 630,
+      },
+      imageLayout: "large",
+      sections: [
+        {
+          type: "doc-cards",
+          heading: "Start here",
+          docs: [
+            "getting-started/introduction",
+            "getting-started/create-a-project",
+            "getting-started/first-task",
+            "workflows/seven-workflows",
+            "model-viewer/live-demo",
+            "concepts/evidence-contract",
+          ],
+        },
+        { type: "site-tree", variant: "described" },
+      ],
+    },
+    siteTreeNavSecondary: ["claude", "changelog"],
+    categoryIcons: {
+      style: "rounded",
+      bySlug: {
+        "getting-started": "rocket",
+        concepts: "lightbulb",
+        workflows: "workflow",
+        "model-viewer": "cube",
+        reference: "book-open",
+        claude: "bot",
+        changelog: "history",
+      },
+    },
     sidebarToggle: true,
     tocToggle: true,
     docSources: [
@@ -69,16 +111,28 @@ export default defineConfig(
         label: "Workflows",
         path: "/docs/workflows",
         categoryMatch: "workflows",
+        children: [
+          {
+            label: "Workflows",
+            path: "/docs/workflows",
+            categoryMatch: "workflows",
+          },
+          {
+            label: "Claude Skills",
+            path: "/docs/claude",
+            categoryMatch: "claude",
+          },
+        ],
+      },
+      {
+        label: "3D Viewer",
+        path: "/docs/model-viewer",
+        categoryMatch: "model-viewer",
       },
       {
         label: "Reference",
         path: "/docs/reference",
         categoryMatch: "reference",
-      },
-      {
-        label: "Claude Skills",
-        path: "/docs/claude",
-        categoryMatch: "claude",
       },
       {
         label: "Changelog",
@@ -92,6 +146,7 @@ export default defineConfig(
         'Copyright © 2026 Takazudo. Built with <a href="https://zudo-doc.takazudomodular.com/docs/getting-started/">zudo-doc</a>.',
     },
     headerRightItems: [
+      { type: "component", component: "github-link" },
       { type: "component", component: "theme-toggle" },
       { type: "component", component: "search" },
     ],

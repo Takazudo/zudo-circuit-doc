@@ -46,7 +46,9 @@ import {
   agentResourceDisabledNotice,
   aliasTerms,
   fitRollupLabel,
+  fitHeading,
   hasMixedFit,
+  placementScope,
   generatedNotice,
   openDomainRatio,
   openDomainSummary,
@@ -96,9 +98,8 @@ export function renderCatalog(
           ]),
           bulletList([
             labelled(
-              "Fit",
-              "Whether the part is fitted in the as-built design, or is marked do-not-populate " +
-                "or hand-fit.",
+              fitHeading(options),
+              "The inventory marks parts as fitted, do-not-populate or hand-fit. " + placementScope(options),
             ),
             labelled(
               "Identity",
@@ -128,7 +129,7 @@ export function renderCatalog(
               literal("Part"),
               literal("Record"),
               literal("Function"),
-              literal("Fit"),
+              literal(fitHeading(options)),
               literal("Identity"),
               literal("Sources"),
               literal("Open domains"),
@@ -142,7 +143,10 @@ export function renderCatalog(
               literal(
                 "One entry per record, carrying the orderable identity and every board " +
                   "placement. Each entry links to its record page, where the evidence itself " +
-                  "is published, and to the raw agent resource that evidence is stored in.",
+                  "is published." +
+                  (options.agentResources
+                    ? " When the owning bundle is known, the entry also links to the raw agent resource."
+                    : ""),
               ),
             ),
           ]),
@@ -239,7 +243,7 @@ function entry(record: PublicRecord, options: RenderOptions): RootContent[] {
     heading(3, identity.mpn),
     table([literal("Field"), literal("Recorded value")], details),
     paragraph(field("Placements", [text(placementSummary(identity.placements))])),
-    paragraph(field("Fit", [text(fitRollupLabel(identity))])),
+    paragraph(field(fitHeading(options), [text(fitRollupLabel(identity))])),
     ...(hasMixedFit(identity)
       ? [paragraph(field("DNP or hand-fit placements", [
           text(placementSummary(identity.placements.filter((placement) => placement.dnp))),

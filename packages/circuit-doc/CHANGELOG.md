@@ -4,6 +4,53 @@ All notable changes to `@takazudo/zudo-circuit-doc` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.7.1] - 2026-12-27
+
+## Fixes
+
+- The component catalog and record pages now label manual fit as declared
+  and explain that the inventory leaves placements unverified against the
+  schematic and assembled board. Generator-backed pages describe planned
+  placements. Regenerate your documentation to update existing pages.
+
+## [0.7.0] - 2026-12-27
+
+## Breaking changes
+
+- The runtime raises its peer requirements from `@takazudo/zudo-doc` `^19.1.1`
+  and `@takazudo/zfb` `^10.0.1` to `^19.3.1` and `^10.2.0`, respectively.
+  Hosts pinned to the earlier versions should keep runtime `^0.6.0` until
+  they can upgrade. That range excludes 0.7.0.
+- Generation rejects integration rule and calculation IDs reserved by the
+  documentation shell. If generation reports a collision, rename the
+  conflicting ID and update its references.
+
+## Migration
+
+1. Set `@takazudo/zudo-doc` and `@takazudo/zudo-doc-history-server` to
+   `19.3.1`. Set `@takazudo/zfb`, `@takazudo/zfb-runtime` and
+   `@takazudo/zfb-md-wasm` to `10.2.0`.
+2. Change `@takazudo/zudo-circuit-doc` to `^0.7.0` in the project and
+   documentation manifests. Run `pnpm install` to update the lockfile.
+3. Run `pnpm build` to regenerate the component pages, then run
+   `pnpm check` and `pnpm check:site` to verify the project and built site.
+
+## Added
+
+- Authored MDX pages can use `ModelStage` for interactive 3D previews with layers,
+  sections and scenes. The runtime includes `@takazudo/zudo-model-stage` `^0.2.0`
+  and exposes the component through `./ui` and `./mdx-extras`.
+
+## Fixes
+
+- Catalog and landing pages no longer promise links to raw evidence bundles
+  when agent resources are disabled or the owner is unavailable.
+- Integration rule and calculation links now target unique evidence markers.
+- Publication scans accept record paths with or without a trailing slash.
+  URLs that mention the record only in a query or fragment no longer count.
+- A delayed close event no longer dismisses a reopened preview. Closing an
+  enlarged preview returns keyboard focus to its trigger.
+
 ## [0.6.0] - 2026-12-21
 
 This release updates the host architecture in [#190](https://github.com/Takazudo/zudo-circuit-doc/pull/190).

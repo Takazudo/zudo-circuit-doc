@@ -1,12 +1,20 @@
 ---
 title: Create CLI
-description: Usage, defaults, and flags for the create-zudo-circuit-doc initializer.
-sidebar_position: 1.5
+description: Look up every flag of the create-zudo-circuit-doc initializer, and its default.
+sidebar_position: 1
 ---
 
-Use `create-zudo-circuit-doc` to scaffold a project. The short form is
-`pnpm create zudo-circuit-doc my-circuit`. See [Create a project](../getting-started/create-a-project.mdx)
-for the steps and a from-source route.
+`create-zudo-circuit-doc` scaffolds a new project. Run it with your package manager, without installing it
+first:
+
+```sh
+pnpm create zudo-circuit-doc my-circuit
+```
+
+[Create a project](../getting-started/create-a-project.mdx) walks through it, including a route from a
+source checkout.
+
+## Usage
 
 ```text
 create-zudo-circuit-doc [destination] [--name <npm-name>] [--title <site title>]
@@ -17,6 +25,8 @@ create-zudo-circuit-doc [destination] [--name <npm-name>] [--title <site title>]
 
 If you omit `destination` on an interactive terminal, the initializer prompts for it. In a
 non-interactive shell, supply a destination.
+
+## Flags
 
 | Flag | Default | Effect |
 | --- | --- | --- |

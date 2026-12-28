@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "title": "Synth module",
+  "sources": [
+    {
+      "id": "module",
+      "url": "demo-module.glb"
+    }
+  ],
+  "layers": [
+    {
+      "id": "panel",
+      "label": "Panel",
+      "match": "panel",
+      "explode": [
+        0,
+        0,
+        34
+      ]
+    },
+    {
+      "id": "controls",
+      "label": "Controls",
+      "match": "controls",
+      "explode": [
+        0,
+        0,
+        14
+      ],
+      "layers": [
+        {
+          "id": "knobs",
+          "label": "Knobs",
+          "match": "/~(knob|skirt|pointer)$/",
+          "explode": [
+            0,
+            0,
+            44
+          ]
+        }
+      ]
+    },
+    {
+      "id": "control-board",
+      "label": "Control board",
+      "match": "control-board"
+    },
+    {
+      "id": "headers",
+      "label": "Headers",
+      "match": "headers",
+      "explode": [
+        0,
+        0,
+        -13
+      ]
+    },
+    {
+      "id": "core-board",
+      "label": "Core board",
+      "match": "core-board",
+      "explode": [
+        0,
+        0,
+        -28
+      ],
+      "layers": [
+        {
+          "id": "components",
+          "label": "Components",
+          "match": "core-parts",
+          "explode": [
+            0,
+            0,
+            -12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "label": "Spacers and screws",
+      "match": "hardware",
+      "explode": [
+        0,
+        0,
+        -13
+      ],
+      "uncut": true
+    }
+  ],
+  "partPattern": "^([^~]+)",
+  "parts": {
+    "U3": {
+      "label": "Oscillator core",
+      "facts": [
+        [
+          "Package",
+          "SOIC-16W"
+        ],
+        [
+          "Role",
+          "Sawtooth core"
+        ]
+      ]
+    },
+    "RV1": {
+      "label": "Coarse tune",
+      "facts": [
+        [
+          "Value",
+          "100 kΩ linear"
+        ]
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "assembled",
+      "label": "Assembled"
+    },
+    {
+      "id": "exploded",
+      "label": "Exploded",
+      "explode": 1,
+      "notes": true
+    },
+    {
+      "id": "boards",
+      "label": "Boards",
+      "layers": {
+        "panel": "ghost",
+        "controls": "ghost"
+      },
+      "view": "back"
+    },
+    {
+      "id": "inside",
+      "label": "Cut open",
+      "section": {
+        "axis": "x",
+        "at": 0.76
+      },
+      "view": "right"
+    }
+  ],
+  "notes": [
+    {
+      "label": "Tuning",
+      "part": "RV1"
+    },
+    {
+      "label": "Oscillator core",
+      "part": "U3"
+    }
+  ]
+}

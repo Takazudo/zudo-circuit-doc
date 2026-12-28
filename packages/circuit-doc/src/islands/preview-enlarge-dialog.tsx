@@ -58,10 +58,14 @@ export function PreviewEnlargeDialog({
       data-component-preview-dialog={variant}
       on:click={handleBackdropClick}
       on:toggle={(event) => {
-        // Chrome can close a modal after an earlier Escape without firing
-        // `close`. `toggle` still reports the closed state, so the controlled
-        // preview unmounts and the enlarge control can open the dialog again.
-        if (event.newState === "closed" && isOpen.value && !event.currentTarget.open) onClose();
+        // Chrome can deliver `toggle` before `close`, and can close a modal
+        // after an earlier Escape without firing `close`. Restore the enlarge
+        // trigger as soon as the dialog is observably closed, then unmount the
+        // controlled preview so the enlarge control can open it again.
+        if (event.newState !== "closed" || event.currentTarget.open) return;
+        const trigger = returnFocusRef.current;
+        if (trigger instanceof HTMLElement) trigger.focus();
+        if (isOpen.value) onClose();
       }}
       on:keydown={(event) => {
         if (event.key !== "Tab") return;

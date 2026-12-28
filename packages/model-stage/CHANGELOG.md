@@ -4,6 +4,16 @@ All notable changes to `@takazudo/zudo-model-stage` are documented in this file.
 
 The format is based on Keep a Changelog, and release notes are generated from the changelog MDX pages.
 
+## [0.2.0] - 2026-12-26
+
+This release updates `@takazudo/zudo-model-stage` for the ZFB 10.2.0 family.
+
+## Breaking changes
+
+- The optional peer `@takazudo/zfb` is now `^10.2.0`. Hosts still on ZFB 10.0.x
+  or 10.1.x do not satisfy the new floor. Upgrade `@takazudo/zfb`,
+  `@takazudo/zfb-runtime`, and `@takazudo/zfb-md-wasm` together.
+
 ## [0.1.0] - 2026-12-26
 
 Initial release of `@takazudo/zudo-model-stage`, an interactive 3D preview for `.glb`, `.stl` and

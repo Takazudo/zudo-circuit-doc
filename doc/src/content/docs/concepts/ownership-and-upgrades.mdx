@@ -1,8 +1,11 @@
 ---
 title: Ownership and upgrades
-description: What belongs to the package, the project, or the generator; why there is no update command; and how to refresh the scaffold by hand.
+description: Know which files you may edit, and how to move a project to a newer runtime or scaffold.
 sidebar_position: 4
 ---
+
+Every file in a generated project has one owner: you, the generator, or the installed package. The owner
+decides whether you may edit the file, and how it gets newer.
 
 ## Who owns what
 
@@ -13,37 +16,38 @@ sidebar_position: 4
 | `.claude/skills/component-*/` | Project | Yes, following the [evidence contract](./evidence-contract.mdx) |
 | `.claude/skills/component-spec-audit/references/*.json` | Project | Yes |
 | `.claude/skills/circuit-spec-integration/references/rules.json` | Project | Yes |
-| `circuit/publication/selection.json`, `circuit/publication/assets.json` | Project | Yes, as a reviewed diff — see [Publication](./publication.mdx) |
+| `circuit/publication/selection.json`, `circuit/publication/assets.json` | Project | Yes, as a reviewed diff. See [Publication](./publication.mdx) |
 | `circuit/cad-receipts/` | Project | Yes, created when the first asset is acquired |
 | `circuit.config.ts` | Project | Yes |
-| `doc/zfb.config.ts` | Project | Yes — `headerNav`, `headerRightItems`, `footer`, `docSources`, etc. See [Adding an authored section](#adding-an-authored-section) below before adding a nav entry |
+| `doc/zfb.config.ts` | Project | Yes: `headerNav`, `headerRightItems`, `footer`, `docSources` and the rest. Read [Adding an authored section](#adding-an-authored-section) before you add a nav entry |
 | `doc/src/chrome-bindings.tsx`, `doc/src/styles/global.css`, and the rest of `doc/src/**` outside `content/docs/components/` | Project | Yes |
-| `doc/public/**`, excluding the generator-owned `doc/public/assets/component-previews/**` below | Project | Yes, subject to the [publication assets allowlist](./publication.mdx#the-assets-allowlist) for anything that shouldn't be public |
-| Root `package.json` `scripts` | Project | Yes — a custom pre-build step, a deploy hook, or any other project-specific command goes here; see [Workflows → Migrating an existing project](../workflows/migrate-existing-project.mdx#what-cannot-be-ported) for why this is the seam for things that can't be ported directly |
+| `doc/public/**`, excluding the generator-owned `doc/public/assets/component-previews/**` below | Project | Yes. Restricted file types, 3D models among them, must be on the [assets allowlist](./publication.mdx#the-assets-allowlist) |
+| Root `package.json` `scripts` | Project | Yes. A custom pre-build step, a deploy hook, or any other project-specific command goes here. See [what cannot be ported](../workflows/migrate-existing-project.mdx#what-cannot-be-ported) |
 | `doc/src/content/docs/components/**` | Generator | **Never** |
 | `circuit/generated/preflight.json` | Generator | **Never** |
 | `doc/public/assets/component-previews/**` | Generator | **Never** |
 | `node_modules/@takazudo/zudo-circuit-doc/` | Package | **Never** |
 
-Generated MDX is never hand-edited: change the evidence or the selection, then regenerate. A
-hand-edited generated file is reported as **drift** by `pnpm check`; one with its generated-page
-marker removed entirely is reported as an **ownership conflict** — the emitter refuses to overwrite
-a marker-less target, and never partially writes on any conflict.
+:::warning[Never edit generated MDX]
+Change the evidence or the selection, then regenerate. `pnpm check` reports a hand-edited generated file
+as **drift**. A file whose generated-page marker was removed is an **ownership conflict**: the emitter
+refuses to overwrite a marker-less target, and never partially writes on any conflict.
+:::
 
 ## Create-only: there is no `update` command
 
-`create-zudo-circuit-doc` scaffolds a project once. There is deliberately no `zudo-circuit-doc
-update` or `create-zudo-circuit-doc upgrade` command — a generated project's authored content
-(brief, architecture, decisions, evidence) is yours from the moment it's created, and an automatic
-in-place rewrite of project files is exactly the kind of silent mutation this project's evidence
-model is built to avoid elsewhere. Two things *do* get newer over time without an `update` command:
+`create-zudo-circuit-doc` scaffolds a project once. There is deliberately no `zudo-circuit-doc update`
+or `create-zudo-circuit-doc upgrade` command. A generated project's authored content (brief,
+architecture, decisions, evidence) is yours from the moment it's created. An automatic in-place rewrite
+of project files is exactly the kind of silent mutation that the evidence model is built to avoid.
 
-- **The runtime package** (`@takazudo/zudo-circuit-doc`) — an ordinary `pnpm update` bumps it like
-  any other dependency, because the CLI, validator and MDX renderer are code your project depends
-  on, not files copied into your project.
-- **The scaffold** (the zudo-doc host glue under `doc/`, `package.json`, `pnpm-workspace.yaml`) —
-  these files *are* copied at creation time, and upgrading them is a manual, reviewable
-  scaffold-refresh, described next.
+Two things *do* get newer over time without an `update` command:
+
+- **The runtime package** (`@takazudo/zudo-circuit-doc`). An ordinary `pnpm update` bumps it like any
+  other dependency, because the CLI, validator and MDX renderer are code your project depends on, not
+  files copied into your project.
+- **The scaffold**: the zudo-doc host glue under `doc/`, `package.json` and `pnpm-workspace.yaml`. These
+  files *are* copied at creation time. You upgrade them with a manual, reviewable scaffold refresh.
 
 ## The scaffold-refresh procedure
 
@@ -53,9 +57,9 @@ package's `styles.css` import). `ZUDO_DEPS_PINS.md`, generated into every new pr
 exactly which files came from where, at which pinned commit, and which lines were added on top of
 the vendored scaffold:
 
-```md
+```md title="ZUDO_DEPS_PINS.md"
 ## create-zudo-doc
-- pinned: <commit> (v19.1.1)
+- pinned: <commit> (v19.3.1)
 - files: doc/pages/docs/[[...slug]].tsx, doc/pages/index.tsx, doc/tsconfig.json,
   doc/src/styles/global.css, doc/scripts/check-links.js
 - notes: doc/pages/docs/[[...slug]].tsx carries one added import beyond the upstream stub;
@@ -70,6 +74,42 @@ To refresh a project's scaffold by hand after a new `create-zudo-doc` release:
 3. Re-apply the project-specific lines `ZUDO_DEPS_PINS.md`'s notes call out (they are not part of
    the upstream scaffold, and a plain re-copy would silently drop them).
 4. Update `ZUDO_DEPS_PINS.md`'s `pinned:`/`updated:` fields.
+
+## Choose a host migration
+
+A new minor version of the runtime can require a newer zudo-doc and ZFB in your project's `doc/` site,
+which these recipes call the host. A caret range such as `^0.6.0` does not opt into the next minor
+version, so your project stays where it is until you migrate it. Work through the recipes one after
+another, starting from your current version:
+
+| Runtime | zudo-doc / ZFB | Recipe |
+| --- | --- | --- |
+| 0.6 to 0.7 | 19.3.1 / 10.2.0 | [zudo-doc 19.3.1 and ZFB 10.2.0](#migrating-the-host-to-zudo-doc-19-3-1-and-zfb-10-2-0) |
+| 0.5 to 0.6 | 19.1.1 / 10.0.1 | [zudo-doc 19 and ZFB 10](#migrating-the-host-to-zudo-doc-19-and-zfb-10) |
+| 0.4 to 0.5 | 15.0.1 / 8.1.2 | [zudo-doc 15 and ZFB 8](#migrating-the-host-to-zudo-doc-15-and-zfb-8) |
+| 0.3 to 0.4 | 10.0.3 / 6.0.1 | [0.3 to 0.4](#migrating-the-0-3-runtime-family-to-0-4) |
+| 0.2 to 0.3 | 9.1.4 / 5.2.2 | [0.2 to 0.3](#migrating-the-0-2-runtime-family-to-0-3) |
+
+The [changelog](../changelog/index.mdx) lists what else changed in each version.
+
+## Migrating the host to zudo-doc 19.3.1 and ZFB 10.2.0
+
+Runtime **0.7** uses zudo-doc/history-server/create-zudo-doc **19.3.1** and
+ZFB/runtime/md-wasm **10.2.0**. Its peer floors are `@takazudo/zudo-doc ^19.3.1` and
+`@takazudo/zfb ^10.2.0`. A host still on 19.1.1 / 10.0.1 keeps runtime 0.6 until it migrates.
+
+1. Keep Node 26 LTS (`>=26.15.0`) and pnpm 11.5.2.
+2. In `doc/package.json`, update the exact pins for zudo-doc, history-server and
+   all three ZFB packages together, then raise the runtime range to `^0.7.0` in both the root and
+   `doc/package.json`.
+3. Start from the published create-zudo-doc 19.3.1 route stub. Keep your circuit
+   island seed, explicit history boundary, virtual chrome bindings and all six
+   MDX registrations.
+4. ZFB 10.2.0 fails the build on previously warned page, frontmatter, island,
+   and MDX cases. Rebuild after upgrading.
+5. The generated host still pins TypeScript `^7.0.2`. It now installs
+   `@types/node` `^26.6.12` and admits `diff` `^8.0.4 || ^9.0.0 || ^10.0.0`.
+6. Run the host build, strict link check and artifact scan.
 
 ## Migrating the host to zudo-doc 19 and ZFB 10
 
@@ -139,7 +179,7 @@ the host deliberately.
    `--ignoreConfig`. Project-mode checking (`pnpm --dir doc exec tsc --noEmit`) is unaffected.
 5. ZFB 6 renders transcluded (`:::include`) files with the project's GFM, math, CJK and
    hard-break settings. If you transclude content, review it after the upgrade.
-6. Run the verification in step 7 of the 0.2 → 0.3 recipe below.
+6. Run the verification in step 7 of the [0.2 to 0.3 recipe](#migrating-the-0-2-runtime-family-to-0-3).
 
 ## Migrating the 0.2 runtime family to 0.3
 
@@ -212,19 +252,19 @@ A new top-level section (a sibling of `project/`, `architecture/`, `research/`, 
 
 1. **A content directory.** `doc/src/content/docs/<section>/` with its own `index.mdx`.
 2. **A `headerNav` entry whose `categoryMatch` matches that directory name exactly.**
-   `categoryMatch` is how zudo-doc decides which sidebar to render for a given page — a section
-   with no matching `categoryMatch` gets an empty sidebar, silently, with no build error. Copy an
+   `categoryMatch` is how zudo-doc decides which sidebar to render for a given page. A section with no
+   matching `categoryMatch` gets an empty sidebar, silently, with no build error. Copy an
    existing entry's shape rather than writing one from scratch:
 
    ```ts
    { label: "My Section", path: "/docs/my-section", categoryMatch: "my-section" }
    ```
 3. **A slot in the scaffold's six-item header navigation.** The scaffold's default `headerNav` already uses 6 items
-   (Project, Architecture, Research, Decisions, Verification, Components) — the same number the
-   generated site's own [What you get](../getting-started/generated-project.mdx) page counts. Adding
-   a 7th top-level entry means either removing one, or nesting the new section as a `children` entry
-   under an existing one (see `headerNav[].children` — the scaffold's own Components entry nests
-   "Catalog & Records" and "Raw agent resources" this way):
+   (Project, Architecture, Research, Decisions, Verification, Components), as
+   [What you get](../getting-started/generated-project.mdx#the-project-s-own-site) lists them. To add a
+   7th top-level entry, either remove one, or nest the new section as a `children` entry under an
+   existing one. The scaffold's own Components entry nests "Catalog & Records" and "Raw agent
+   resources" this way:
 
    ```ts
    {
@@ -238,9 +278,11 @@ A new top-level section (a sibling of `project/`, `architecture/`, `research/`, 
    }
    ```
 
-The **`project/` entry is required by the [shared workflow entry](../workflows/index.mdx#the-shared-entry)**:
-every workflow starts by reading the brief and next actions there, so removing or renaming it breaks
-the workflow text's own instructions, not just navigation. The other four scaffold sections
-(`architecture`, `research`, `decisions`, `verification`) are conventional, not load-bearing —
-rename or drop them if your project structures its authored docs differently, as long as `project/`
-stays.
+:::warning[Keep `project/`]
+The [shared workflow entry](../workflows/seven-workflows.mdx#the-shared-entry) requires it. Every workflow
+starts by reading the brief and next actions there, so removing or renaming it breaks the workflow text's
+own instructions, not just navigation.
+:::
+
+The other four scaffold sections (`architecture`, `research`, `decisions`, `verification`) are
+conventional. Rename or drop them if your project structures its authored docs differently.

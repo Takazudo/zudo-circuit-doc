@@ -54,6 +54,16 @@ const policy = fullPublishPolicy();
 describe("agentResources toggle", () => {
   const off: RenderOptions = { ...DEFAULT_RENDER_OPTIONS, agentResources: false };
 
+  it("describes only available resources on empty and populated landing pages", () => {
+    for (const corpus of [denseModel(0), model]) {
+      const enabled = renderLanding(corpus, policy).contents;
+      const disabled = renderLanding(corpus, policy, off).contents;
+      assert.match(enabled, /Browse the raw agent resources/u);
+      assert.match(disabled, /not linked from this site/u);
+      assert.doesNotMatch(disabled, /Each record page links|whole published set starts here|\/docs\/claude/u);
+    }
+  });
+
   it("suppresses the landing hub link but keeps the section", () => {
     const withLinks = renderLanding(model, policy).contents;
     const withoutLinks = renderLanding(model, policy, off).contents;
@@ -66,6 +76,9 @@ describe("agentResources toggle", () => {
   it("suppresses the catalog entry's agent-resource link but still names the bundle", () => {
     const withLinks = renderCatalog(model).contents;
     const withoutLinks = renderCatalog(model, off).contents;
+    assert.match(withLinks, /also links to the raw agent resource/u);
+    assert.doesNotMatch(withoutLinks, /raw agent resource/iu);
+    assert.match(withoutLinks, /Each entry links to its record page/u);
     assert.ok(withLinks.includes(`(/docs/claude/skills/${FIXTURE_IDS.ownerSkill}/)`));
     assert.ok(!withoutLinks.includes("/docs/claude/skills/"));
     assert.ok(withoutLinks.includes(`\`${FIXTURE_IDS.ownerSkill}\``));
@@ -352,5 +365,44 @@ describe("LED-shaped options reproduce the moved gloss wording (harness for #21'
     const first = renderIntegration(model, index, ledLikeOptions).contents;
     const second = renderIntegration(fixtureModel(), buildRecordIndex(fixtureModel()), ledLikeOptions).contents;
     assert.equal(first, second);
+  });
+});
+
+describe("inventory placement evidence (#208)", () => {
+  const manual = { ...DEFAULT_RENDER_OPTIONS, inventoryProvider: "manual" } as const;
+  const synthetic = {
+    ...driver,
+    identity: {
+      ...driver.identity,
+      placements: [{ ...driver.identity.placements[0]!, board: literal("synthetic-unbuilt"), refdes: literal("U987") }],
+    },
+  };
+  const corpus = { ...model, records: [synthetic] };
+  const syntheticIndex = buildRecordIndex(corpus);
+
+  it("qualifies manual fit and placement claims on both pages", () => {
+    for (const page of [renderCatalog(corpus, manual), renderRecord(synthetic, syntheticIndex, manual)]) {
+      assert.match(page.contents, /U987/);
+      assert.match(page.contents, /Declared fit/);
+      assert.match(page.contents, /manual inventory remain unverified/);
+      assert.doesNotMatch(page.contents, /in the as-built design/);
+    }
+  });
+
+  it("keeps empty states free of placement claims", () => {
+    const empty = { ...driver, identity: { ...driver.identity, placements: [] } };
+    const record = renderRecord(empty, index, manual).contents;
+    assert.match(record, /No board placement is published/);
+    for (const page of [record, renderCatalog(denseModel(0), manual).contents]) {
+      assert.doesNotMatch(page, /Placements declared|in the as-built design/);
+    }
+  });
+
+  it("distinguishes generator plans from physical assembly", () => {
+    const led = { ...DEFAULT_RENDER_OPTIONS, inventoryProvider: "led-generator-v1" } as const;
+    for (const page of [renderCatalog(model, led), renderRecord(driver, index, led)]) {
+      assert.match(page.contents, /planned placements/);
+      assert.doesNotMatch(page.contents, /manual inventory|in the as-built design/);
+    }
   });
 });

@@ -4,7 +4,7 @@ An interactive 3D preview for `.glb`, `.stl` and `.wrl` models: layers, part sea
 sections, measuring, backgrounds and shareable views. A preview is described by data, a JSON "stage
 definition", not by code.
 
-The [3D preview page](https://zudo-circuit-doc.zudolab.dev/docs/reference/model-stage/) has a live
+The [3D preview page](https://zudo-circuit-doc.zudolab.dev/docs/model-viewer/) has a live
 demo, every prop and the definition format.
 
 ## Entry points

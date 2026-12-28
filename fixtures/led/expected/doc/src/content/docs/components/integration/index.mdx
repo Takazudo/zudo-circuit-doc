@@ -32,9 +32,9 @@ A component record answers questions about one part. These rules answer the ones
   | [`rule-c470643-brightness-adc`](#rule-c470643-brightness-adc) | potentiometer-brightness-adc       | 5       | 12    | NEEDS BENCH |
 </EvidenceTable>
 
-## rule-rail-envelope
-
 <EvidenceAnchor id="rule-rail-envelope" />
+
+## Integration rule: rule-rail-envelope
 
 **What this rule asks:** Whether every part on the input rail stays inside its own recorded limits across a legal power contract, a mis-contract, and a transient clamp event.
 
@@ -91,9 +91,9 @@ A component record answers questions about one part. These rules answer the ones
 
 Arithmetic across the facts above. The expression and every input are published so the result can be recomputed rather than trusted, and each carries the conditions under which it means anything at all.
 
-#### calc-stusb-vdd-clamp-overage
-
 <EvidenceAnchor id="calc-stusb-vdd-clamp-overage" />
+
+#### Calculation: calc-stusb-vdd-clamp-overage
 
 **Expression:** `fact_high_diode_smaj20a_clamp - fact_stusb_vdd_absolute_max`
 
@@ -110,9 +110,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | ---------- |
 | 4.4        |
 
-#### calc-q1-vds-clamp-overage
-
 <EvidenceAnchor id="calc-q1-vds-clamp-overage" />
+
+#### Calculation: calc-q1-vds-clamp-overage
 
 **Expression:** `fact_high_diode_smaj20a_clamp + fact_umw_ao3401a_vds`
 
@@ -129,9 +129,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | ---------- |
 | 2.4        |
 
-## rule-usb-pd-nvm-load-switch
-
 <EvidenceAnchor id="rule-usb-pd-nvm-load-switch" />
+
+## Integration rule: rule-usb-pd-nvm-load-switch
 
 **What this rule asks:** How the power-delivery controller's stored configuration and its enable output drive the load switch, through every state from detached to fault.
 
@@ -180,9 +180,9 @@ Arithmetic across the facts above. The expression and every input are published 
 
 Arithmetic across the facts above. The expression and every input are published so the result can be recomputed rather than trusted, and each carries the conditions under which it means anything at all.
 
-#### calc-q1-steady-vgs
-
 <EvidenceAnchor id="calc-q1-steady-vgs" />
+
+#### Calculation: calc-q1-steady-vgs
 
 **Expression:** `-vbus_v * fact_c25803_resistance / (fact_c25803_resistance + fact_c22807_resistance)`
 
@@ -203,9 +203,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | 20      | -8     |
 | 32.4    | -12.96 |
 
-#### calc-q1-steady-vgs-margin
-
 <EvidenceAnchor id="calc-q1-steady-vgs-margin" />
+
+#### Calculation: calc-q1-steady-vgs-margin
 
 **Expression:** `fact_umw_ao3401a_vgs - vbus_v * fact_c25803_resistance / (fact_c25803_resistance + fact_c22807_resistance)`
 
@@ -226,9 +226,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | 20      | 4         |
 | 32.4    | -0.96     |
 
-#### calc-q1-gate-tau
-
 <EvidenceAnchor id="calc-q1-gate-tau" />
+
+#### Calculation: calc-q1-gate-tau
 
 **Expression:** `(fact_c25803_resistance * fact_c22807_resistance / (fact_c25803_resistance + fact_c22807_resistance)) * fact_c14663_capacitance * 1e-6`
 
@@ -247,9 +247,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | --------- |
 | 0.006     |
 
-## rule-al8860-led-stage
-
 <EvidenceAnchor id="rule-al8860-led-stage" />
+
+## Integration rule: rule-al8860-led-stage
 
 **What this rule asks:** How the LED driver, its sense resistor, inductor, catch diode and per-branch ballast behave together across the LED forward-voltage, tolerance and temperature envelope.
 
@@ -303,9 +303,9 @@ Arithmetic across the facts above. The expression and every input are published 
 
 Arithmetic across the facts above. The expression and every input are published so the result can be recomputed rather than trusted, and each carries the conditions under which it means anything at all.
 
-#### calc-led-hot-branch-peak
-
 <EvidenceAnchor id="calc-led-hot-branch-peak" />
+
+#### Calculation: calc-led-hot-branch-peak
 
 **Expression:** `(fact_al8860_peak_current + 7 * spread_v / (fact_c2934070_resistance * (1 + fact_c2934070_tolerance / 100))) / (1 + 7 * (1 - fact_c2934070_tolerance / 100) / (1 + fact_c2934070_tolerance / 100))`
 
@@ -325,9 +325,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | 0.3       | 0.08819174108846653 |
 | 1.8       | 0.128265017937562   |
 
-#### calc-led-hot-branch-headroom
-
 <EvidenceAnchor id="calc-led-hot-branch-headroom" />
+
+#### Calculation: calc-led-hot-branch-headroom
 
 **Expression:** `fact_c210315_forward_current_max - 1000 * (fact_al8860_peak_current + 7 * spread_v / (fact_c2934070_resistance * (1 + fact_c2934070_tolerance / 100))) / (1 + 7 * (1 - fact_c2934070_tolerance / 100) / (1 + fact_c2934070_tolerance / 100))`
 
@@ -348,9 +348,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | 0.3       | 1.8082589115334713 |
 | 1.8       | -38.26501793756202 |
 
-## rule-ap63203-logic-stage
-
 <EvidenceAnchor id="rule-ap63203-logic-stage" />
+
+## Integration rule: rule-ap63203-logic-stage
 
 **What this rule asks:** How the logic-rail converter, its inductor and its output capacitor behave together under the real load the microcontroller presents.
 
@@ -390,9 +390,9 @@ Arithmetic across the facts above. The expression and every input are published 
 
 **Conditioned calculations:** none are recorded for this rule.
 
-## rule-ntc-adc-firmware
-
 <EvidenceAnchor id="rule-ntc-adc-firmware" />
+
+## Integration rule: rule-ntc-adc-firmware
 
 **What this rule asks:** How the thermistor, its divider, the analog-to-digital input and the firmware that reads them combine into a temperature the design can act on.
 
@@ -426,9 +426,9 @@ Arithmetic across the facts above. The expression and every input are published 
 
 Arithmetic across the facts above. The expression and every input are published so the result can be recomputed rather than trusted, and each carries the conditions under which it means anything at all.
 
-#### calc-ntc-divider-current-margin
-
 <EvidenceAnchor id="calc-ntc-divider-current-margin" />
+
+#### Calculation: calc-ntc-divider-current-margin
 
 **Expression:** `fact_c13564_max_current - 1000 * rail_v / (fact_c25803_resistance * (1 - fact_c25803_tolerance / 100))`
 
@@ -447,9 +447,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | 3.33    | 0.06636363636363637 |
 | 3.3     | 0.06666666666666668 |
 
-#### calc-ntc-adc-source-impedance
-
 <EvidenceAnchor id="calc-ntc-adc-source-impedance" />
+
+#### Calculation: calc-ntc-adc-source-impedance
 
 **Expression:** `fact_c25803_resistance * (1 + fact_c25803_tolerance / 100) * r_ntc_ohm / (fact_c25803_resistance * (1 + fact_c25803_tolerance / 100) + r_ntc_ohm)`
 
@@ -467,9 +467,9 @@ Arithmetic across the facts above. The expression and every input are published 
 | 77314.35    | 43792.0411340983  |
 | 10100       | 9181.818181818182 |
 
-## rule-evidence-chain
-
 <EvidenceAnchor id="rule-evidence-chain" />
+
+## Integration rule: rule-evidence-chain
 
 **What this rule asks:** How far each claim has travelled from a manufacturer document towards a measurement on real hardware, stage by stage.
 
@@ -520,9 +520,9 @@ The stages a claim passes through, in order. A settled stage says nothing about 
   | bench                   | OPEN   | no fact is recorded at this stage                                                                                                                                                                                                                                                                                                             |
 </EvidenceTable>
 
-## rule-c5446803-power-cut
-
 <EvidenceAnchor id="rule-c5446803-power-cut" />
+
+## Integration rule: rule-c5446803-power-cut
 
 **Domain:** board-mounted lamp power switching
 
@@ -549,9 +549,9 @@ The stages a claim passes through, in order. A settled stage says nothing about 
 
 **Conditioned calculations:** none are recorded for this rule.
 
-## rule-c470643-brightness-adc
-
 <EvidenceAnchor id="rule-c470643-brightness-adc" />
+
+## Integration rule: rule-c470643-brightness-adc
 
 **Domain:** potentiometer-brightness-adc
 

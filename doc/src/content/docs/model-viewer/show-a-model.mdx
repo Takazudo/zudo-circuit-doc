@@ -1,0 +1,105 @@
+---
+title: Show a model
+description: Put a GLB, STL or WRL file on a page with one line, and choose when it loads.
+sidebar_position: 2
+---
+
+Name a `.glb`, `.stl` or `.wrl` file in an MDX page:
+
+```mdx
+<ModelStage src="/models/enclosure.glb" title="Enclosure" />
+```
+
+`/models/enclosure.glb` is the file `doc/public/models/enclosure.glb` in a circuit project. Every
+top-level node in the file becomes a layer, and **Explode** moves the layers apart by itself.
+
+To name layers yourself, or to add scenes, facts and notes, point `src` at a
+[stage definition](./describe-an-assembly.mdx) instead.
+
+## Before you start
+
+**In a circuit project** there is nothing to install or register. You need runtime
+`@takazudo/zudo-circuit-doc` 0.7.0 or later.
+
+:::note[Check the runtime version]
+Projects created with `create-zudo-circuit-doc` 0.2.4 or earlier start on runtime 0.5 or earlier,
+which does not have `<ModelStage>`. Raise the version in the root `package.json` and in
+`doc/package.json` first. [Ownership and upgrades](../concepts/ownership-and-upgrades.mdx) has the
+steps for each version.
+:::
+
+**Anywhere else**, set the viewer up first: [in a zfb site](./use-in-a-zfb-site.mdx) or
+[in plain HTML](./use-in-plain-html.mdx).
+
+## Allow the file to be published
+
+:::warning[New model files fail the publication check]
+In a circuit project, `pnpm check:site` fails on any `.glb`, `.stl`, `.wrl` or `.json` file under
+`doc/public/` that you have not listed in `circuit/publication/assets.json`. The build itself does not
+warn you.
+:::
+
+The check exists because CAD files and raw evidence should not become public by accident. List each
+file by its exact path relative to `doc/public/`, with a reason. A stage definition and its model are
+two files, so they need two entries:
+
+```json title="circuit/publication/assets.json"
+{
+  "schema_version": 1,
+  "assets": [
+    { "path": "models/enclosure.glb", "reason": "Our own enclosure, shown on the overview page." },
+    { "path": "models/enclosure.stage.json", "reason": "Stage definition for the enclosure view." }
+  ]
+}
+```
+
+[The assets allowlist](../concepts/publication.mdx#the-assets-allowlist) explains the rule and lists
+every restricted extension.
+
+## Props
+
+Set either `src` or `definition`. Everything else is optional.
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `src` | none | A model file, or a stage definition ending in `.json` |
+| `definition` | none | A [stage definition](./stage-definition.mdx) written in the page. It wins over `src` |
+| `title` | the definition's | Shown above the view |
+| `id` | `model-stage` | Names the view in shared links, and must be unique on the page |
+| `height` | `36rem` | Any CSS length. The view is never shorter than `16rem` or taller than 78% of the window |
+| `scene` | the first scene | ID of the scene to start in |
+| `background` | the definition's, else `auto` | `auto` follows the page theme. Or one of `paper`, `white`, `slate`, `warm`, `graphite`, `blueprint` and `black`, or a lowercase `#rrggbb` color |
+| `load` | `visible` | `visible` loads when the view scrolls near. `click` downloads no model until the reader asks |
+| `lang` | `en` | Language of the controls, `en` or `ja` |
+
+:::tip[Set the title even with a definition]
+The viewer only reads a definition file after it starts. With a `title`, the name also shows before
+that, and for readers without JavaScript or WebGL.
+:::
+
+## Show several models on one page
+
+Give each viewer its own `id`. Shared links use it to find the right one.
+
+```mdx
+<ModelStage src="/models/enclosure.glb" id="enclosure" title="Enclosure" />
+
+<ModelStage src="/models/knob.stl" id="knob" title="Knob" load="click" />
+```
+
+`load="click"` suits large files and pages with many models. The reader sees a **Load 3D view** button,
+and nothing downloads before they press it.
+
+## Supported files
+
+| Format | Read as |
+| --- | --- |
+| `.glb` | Metres, +Y up |
+| `.stl` | Millimetres, +Z up |
+| `.wrl` | KiCad package units (0.1 inch), +Z up |
+
+A file that uses other units or another direction needs a definition, where you can set
+[`unit` and `up`](./stage-definition.mdx#sources).
+
+STEP files are not supported. GLB files compressed with Draco, Meshopt or KTX2 do not load either,
+because the viewer ships no decoder for them.

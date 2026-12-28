@@ -11,7 +11,7 @@ Every component record this project publishes, in the order the bill of material
 
 Four columns describe state. None of them is a grade, and there is deliberately no column combining them — a part is not summarised into a verdict here or anywhere else in this section.
 
-- **Fit** — Whether the part is fitted in the as-built design, or is marked do-not-populate or hand-fit.
+- **Fit** — The inventory marks parts as fitted, do-not-populate or hand-fit. The inventory lists planned placements. These do not confirm physical assembly.
 - **Identity** — Whether the exact orderable part has been confirmed. Unresolved does not mean the wrong part is fitted; it means the confirmation is not on record, so a same-name part from another vendor may not be substituted on the strength of it.
 - **Sources** — Whether any document backing this line could be retrieved. A line whose sources are unavailable still publishes, so the gap stays visible rather than absent.
 - **Open domains** — How many of the record's published coverage domains are unresolved, out of how many were published at all. The denominator is the point: no open domains out of none published means nothing was checked, not that everything passed.
@@ -62,7 +62,7 @@ Four columns describe state. None of them is a grade, and there is deliberately 
 
 ## Part entries
 
-One entry per record, carrying the orderable identity and every board placement. Each entry links to its record page, where the evidence itself is published, and to the raw agent resource that evidence is stored in.
+One entry per record, carrying the orderable identity and every board placement. Each entry links to its record page, where the evidence itself is published. When the owning bundle is known, the entry also links to the raw agent resource.
 
 ### TYPE-C-31-M-17
 

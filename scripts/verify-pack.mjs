@@ -761,6 +761,8 @@ async function emptyFixtureFlow({
     const distComponents = path.join(hostDir, "doc", "dist", "docs", "components");
     const indexHtml = await readFile(path.join(distComponents, "index.html"), "utf8");
     assert(indexHtml.includes("No component record is published yet."), "built /docs/components/ page is missing the zero-state catalog copy");
+    const catalog = await readFile(path.join(distComponents, "catalog", "index.html"), "utf8");
+    assert(!/Placements declared|in the as-built design/u.test(catalog), "empty catalog claims placements");
     const recordsDir = path.join(distComponents, "records");
     if (existsSync(recordsDir)) {
       const recordEntries = await listFiles(recordsDir);
@@ -1034,6 +1036,17 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
   const recordHtmlPath = path.join(hostDir, "doc", "dist", "docs", "components", "records", "tmp1075dr", "index.html");
   const recordHtml = await readFile(recordHtmlPath, "utf8");
 
+  await scenario("MANUAL-FIT", "built pages qualify unverified manual placements", async () => {
+    const catalog = await readFile(path.join(hostDir, "doc", "dist", "docs", "components", "catalog", "index.html"), "utf8");
+    assert(checkOutput.includes("declared placements unverified"), "missing manual validation scope");
+    for (const [page, html] of [["catalog", catalog], ["record", recordHtml]]) {
+      assert(html.includes("Declared fit"), `${page} omits the declared fit label`);
+      assert(html.includes("manual inventory remain unverified"), `${page} omits manual placement scope`);
+      assert(!html.includes("in the as-built design"), `${page} claims physical assembly`);
+    }
+    pass("MANUAL-FIT", "catalog and record agree with manual validation scope");
+  });
+
   await scenario(
     "ISLANDS-MINIMAL",
     "the built TMP1075DR record page carries both island markers, and a built client script's islands manifest lists both components",
@@ -1153,6 +1166,47 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
       pass("CAD-DOCKER-MISSING", "footprints generate exits 4 with the targeted Docker message; footprints check passes with no Docker");
     },
   );
+
+  // Use the disposable host to exercise IDs that match both top-level and
+  // nested zfb heading slugs. Strict link checking alone accepts duplicates.
+  await scenario("INTEGRATION-IDS", "canonical fragments have one built target", async () => {
+    const { assertIntegrationFragments } = await import("./lib/fixture-site.mjs");
+    const selectionPath = path.join(hostDir, "circuit/publication/selection.json");
+    const selection = await readJson(selectionPath);
+    const facts = ["fact-tmp1075-manufacturer"];
+    const rules = ["rule-demo", "integration-rule-rule-demo", "legend", "rule-other"].map((rule_id) => ({
+      rule_id, domain: "fixture", record_ids: ["rec-tmp1075dr"], fact_ids: facts,
+      conditions: "Fixture only", verdict: "UNSOURCED", refusal: "No conclusion.",
+    }));
+    rules[3].conditioned_calculations = [
+      "calc-demo", "integration-rule-rule-other-conditioned-calculations-calculation-calc-demo",
+    ].map((calculation_id) => ({
+      calculation_id, fact_ids: facts, expression: "1 + 1", result_key: "total", total: 2, conditions: "Fixture only",
+    }));
+    selection.expect.integrationRules = rules.length;
+    await writeFile(selectionPath, JSON.stringify(selection));
+    const rulesPath = path.join(hostDir, ".claude/skills/circuit-spec-integration/references/rules.json");
+    for (const [entry, key, id] of [
+      [rules[0], "rule_id", "desktop-sidebar"],
+      [rules[3].conditioned_calculations[0], "calculation_id", "page-loading-overlay"],
+    ]) {
+      const original = entry[key];
+      entry[key] = id;
+      await writeFile(rulesPath, JSON.stringify({ schema_version: 1, rules }));
+      const result = await runCapture(PNPM[0], [...PNPM.slice(1), "run", "circuit:generate"], hostDir);
+      assert(result.status !== 0 && result.stderr.includes("IDENTITY_COLLISION") && result.stderr.includes(id),
+        `expected generation to reject #${id}, got ${result.status}\n${result.stderr}`);
+      entry[key] = original;
+    }
+    await writeFile(rulesPath, JSON.stringify({ schema_version: 1, rules }));
+    await runHeavy("verify-pack:integration-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    const expectedIds = rules.flatMap((rule) => [
+      rule.rule_id, ...(rule.conditioned_calculations ?? []).map((entry) => entry.calculation_id),
+    ]);
+    assertIntegrationFragments(hostDir, { generatedContent: "doc/src/content/docs/components", dist: "doc/dist" },
+      ["integration-index", ...expectedIds]);
+    pass("INTEGRATION-IDS", "rule, calculation and static heading collisions avoided");
+  });
 
   // Last, because it adds a page to hostDir.
   const chromeBin = await findChrome(root);
