@@ -1,0 +1,278 @@
+---
+title: Stage definition
+description: Every field of a stage definition file, with its type, default and meaning.
+sidebar_position: 4
+---
+
+A stage definition is a JSON object, in a file that `src` names or in the `definition` prop. To learn
+how the pieces fit together, start with [Describe an assembly](./describe-an-assembly.mdx).
+
+Positions and distances are millimetres. +X points right, +Y points up and +Z faces the reader.
+
+## Top-level fields
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `version` | `1` | required | Format version |
+| `title` | string | required | Shown above the view, unless the page sets its own |
+| `sources` | [source](#sources)[] | required | The model files. At least one |
+| `layers` | [layer](#layers)[] | automatic | How the model is sorted. See [automatic layers](#layers-automatic-layers) |
+| `filters` | [filter](#filters)[] | none | Categories that cut across layers |
+| `finishes` | object | none | [Surface finishes](#finishes) by name, added to the built-in ones |
+| `partPattern` | string | none | Regular expression that groups nodes into [parts](#parts) |
+| `parts` | object | none | What the reader sees about each part, by part name |
+| `notes` | [note](#notes)[] | none | Labels pinned to the model |
+| `views` | [view](#views)[] | none | Camera directions beside the standard seven |
+| `scenes` | [scene](#scenes)[] | none | Named arrangements. The viewer starts in the first |
+| `view` | string | `iso` | ID of the view for a start without a scene, and for scenes that name none |
+| `background` | string | `auto` | See [look](#look). The page's `background` prop wins |
+| `shading` | string | `shaded` | See [look](#look) |
+| `projection` | string | `perspective` | See [look](#look) |
+
+## Sources
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | [ID](#ids) | required | Names the source. It is also the first step of a node's path |
+| `url` | string | none | The model file. Absent only when a page [passes its own object](./build-your-own-controls.mdx#show-generated-geometry) |
+| `label` | string | the `id` | Name of the source's automatic layer, and of the single node in an STL or WRL file |
+| `format` | `glb`, `stl`, `wrl` | from the file extension, else `glb` | How to read the file |
+| `unit` | `mm`, `cm`, `m`, `in`, `kicad` | by format | Unit of the file's coordinates. `kicad` is 0.1 inch |
+| `up` | `y`, `z` | by format | Axis that points up in the file |
+| `position` | [x, y, z] | `[0, 0, 0]` | Moves the source, after scale and rotation |
+| `rotation` | [x, y, z] | `[0, 0, 0]` | Degrees, applied in XYZ order |
+| `scale` | number | `1` | Positive factor on top of the unit |
+| `layer` | string | none | Puts the whole source on this layer, without matching names |
+| `color` | string | a neutral color | Base color for STL, which has none of its own |
+| `sha256` | string | none | Refuse the file if its SHA-256 differs. 64 lowercase hex digits |
+
+A `url` in a definition file is relative to that file. In the `definition` prop it is relative to the
+page.
+
+Each format starts from what its exporters usually write:
+
+| Format | `unit` | `up` |
+| --- | --- | --- |
+| `glb` | `m` | `y` |
+| `stl` | `mm` | `z` |
+| `wrl` | `kicad` | `z` |
+
+:::tip[Stand a KiCad board up]
+A board exported from KiCad lies flat. `"rotation": [90, 0, 0]` stands it up.
+:::
+
+:::note
+`sha256` needs a secure page. Browsers compute the hash only on `https:` and `localhost`.
+:::
+
+## Layers
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | [ID](#ids) | required | Unique among all layers, nested ones included |
+| `label` | string | required | Name in the Layers panel |
+| `match` | [match](#layers-match) or match[] | none | Which nodes belong to the layer |
+| `layers` | layer[] | none | Nested layers |
+| `mode` | `show`, `ghost`, `hide` | `show` | How the layer starts. `ghost` is see-through |
+| `explode` | [x, y, z] | `[0, 0, 0]` | Millimetres the layer travels at full explode. A nested layer adds its own to its parent's |
+| `finish` | string | the parent's, else the model's own | Name of a [finish](#finishes) |
+| `uncut` | boolean | the parent's, else `false` | Stay whole when a section cuts the rest |
+
+A mesh joins the first layer that matches, nested layers before their parent. Whatever no layer
+claims appears under **Other**. A layer that matches no mesh is left out of the panel, and the browser
+console names it. Hiding a layer, or making it see-through, applies to everything nested in it.
+
+### Match
+
+| Form | Compares |
+| --- | --- |
+| `"board*"` | The name of the node and of every group above it. `*` stands for any text and `?` for one character |
+| `"/^U\\d+/"` | The same names, with a regular expression between slashes |
+| `"module/core-board/*"` | The full `source/parent/node` path, because the pattern contains a `/` |
+| `{ "material": "copper*" }` | The name of the mesh's material, with either kind of pattern |
+
+A rule on a group covers everything in it. Names start below the file's own root, and wrapper nodes
+that hold only one child are skipped.
+
+### Automatic layers
+
+Without `layers`, a definition with one source gets one layer for each top-level node. With several
+sources, each source is one layer.
+
+When no layer in the definition has an `explode`, the viewer spreads the layers itself. It moves them
+away from the center, or stacks them upward when they all share one center. As soon as one layer sets
+`explode`, only the distances you wrote count.
+
+## Filters
+
+A filter switches one category on every layer at once, such as the silkscreen of every board. Each
+one is a button at the bottom of the Layers panel.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | [ID](#ids) | required | Unique among filters |
+| `label` | string | required | Text of the button |
+| `match` | [match](#layers-match) or match[] | required | Which nodes belong to it |
+| `off` | boolean | `false` | Start with the category hidden |
+
+```json
+{
+  "filters": [{ "id": "silk", "label": "Silkscreen", "match": "*silkscreen*", "off": true }]
+}
+```
+
+## Parts
+
+`partPattern` runs against a node's own name. Its first group is the part that the node belongs to.
+With `"^([^~]+)"`, the nodes `U1~body` and `U1~pin3` are both the part `U1`. Without a pattern, or
+where it does not match, every node name is a part of its own.
+
+`parts` is an object with part names as its keys:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `label` | string | none | Shown with the part's name. Search finds it too |
+| `facts` | [name, value][] | none | Rows in the part's card. The viewer adds the layer and the size by itself |
+| `href` | string | none | Link in the part's card |
+| `linkLabel` | string | the `href` | Text of that link |
+
+```json
+{
+  "partPattern": "^([^~]+)",
+  "parts": {
+    "U1": {
+      "label": "Quad op amp",
+      "facts": [["Package", "SOIC-14"]],
+      "href": "/docs/components/records/tl074/",
+      "linkLabel": "Component record"
+    }
+  }
+}
+```
+
+## Finishes
+
+A `finish` replaces the surface that the model file gives a layer. These names are built in:
+
+| Group | Names |
+| --- | --- |
+| Metal | `metal`, `steel`, `aluminium`, `anodised-black`, `gold`, `solder` |
+| Circuit board | `mask-green`, `mask-black`, `mask-blue`, `mask-white`, `silkscreen`, `fr4` |
+| Plastic and others | `plastic`, `plastic-black`, `rubber`, `filament`, `acrylic` |
+
+`metal`, `plastic`, `rubber`, `filament` and `acrylic` keep the model's own color. The others set one.
+
+`finishes` adds names, or replaces a built-in one. Every field is optional:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `color` | string | the model's | A CSS color, such as `#cfd2d6` |
+| `roughness` | number | the model's | `0` is a mirror, `1` is matt |
+| `metalness` | number | the model's | `0` is not metal, `1` is metal |
+| `clearcoat` | number | `0` | Strength of a glossy top layer, 0 to 1 |
+| `opacity` | number | the model's | 0 to 1 |
+| `transmission` | number | none | Glass-like transparency, 0 to 1 |
+
+```json
+{
+  "finishes": { "smoked": { "color": "#30343a", "roughness": 0.1, "transmission": 0.6 } },
+  "layers": [{ "id": "lid", "label": "Lid", "match": "lid", "finish": "smoked" }]
+}
+```
+
+## Notes
+
+A note needs a `label` and exactly one anchor, `part` or `at`. Notes start hidden. The reader turns
+them on with **Notes**, or a scene does with `"notes": true`.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `label` | string | required | Text of the note |
+| `part` | string | none | Name of a part. The note follows it while the model explodes |
+| `at` | [x, y, z] | none | A fixed point, in millimetres |
+
+## Views
+
+The standard views are `iso`, `front`, `back`, `left`, `right`, `top` and `bottom`. A view with one of
+those IDs replaces its direction. Any other ID adds a button to the **View** menu.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | [ID](#ids) | required | Unique among your views |
+| `label` | string | required | Text of the button. A standard view keeps its own |
+| `direction` | [x, y, z] | required | From the model toward the camera. Only the direction counts, not the length |
+
+## Scenes
+
+A scene starts from the definition, not from the scene before it. What it leaves out goes back to the
+default in this table.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | [ID](#ids) | required | Unique among scenes. The page's `scene` prop names it |
+| `label` | string | required | Text of the button |
+| `view` | string | the definition's `view` | ID of a view |
+| `explode` | number | `0` | 0 to 1 |
+| `section` | [section](#scenes-section) | none | Cuts the model open |
+| `isolate` | string | none | ID of a layer. Everything outside it turns see-through |
+| `layers` | object | each layer's `mode` | `show`, `ghost` or `hide` by layer ID |
+| `selected` | string | none | Name of a part to select |
+| `dimensions` | boolean | `false` | Show width, height and depth |
+| `notes` | boolean | `false` | Show the notes |
+| `shading`, `projection`, `background` | string | the reader's choice, else the definition's | See [look](#look) |
+
+A scene's look ends with the scene. What the reader picks under **Display** and **View** stays.
+
+### Section
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `axis` | `x`, `y`, `z` | required | Direction of the cut |
+| `at` | number | required | Position between the two ends of the model, 0 to 1 |
+| `flip` | boolean | `false` | Keep the other half |
+
+A cut solid shows a hatched face. That needs closed meshes: an open surface shows its inside instead.
+
+## Look
+
+| Field | Values |
+| --- | --- |
+| `shading` | `shaded`, `edges`, `technical`, `xray` |
+| `projection` | `perspective`, `orthographic` |
+| `background` | `auto`, `paper`, `white`, `slate`, `warm`, `graphite`, `blueprint`, `black`, or a lowercase `#rrggbb` color |
+
+`auto` follows the page: `paper` in a light theme, `graphite` in a dark one. An unknown background
+does the same.
+
+## IDs
+
+An ID starts with a letter or digit and may contain letters, digits, `-` and `_`.
+
+## Validation errors
+
+The viewer checks a definition before it draws anything. When a check fails, the reader sees "The 3D
+view could not be loaded." and the browser console has the reason. Every message starts with
+`Stage definition:` and the path of the field:
+
+| Message | Cause |
+| --- | --- |
+| `version must be 1` | `version` is missing or different |
+| `sources must name at least one model` | `sources` is missing or empty |
+| `… must be a non-empty string` | A required text, such as `title` or a `label`, is missing |
+| `… may only contain letters, digits, "-" and "_"` | An ID has another character |
+| `… is used twice` | Two entries of one kind share an ID. Nested layers count together |
+| `… must be one of …` | An unknown `format`, `unit`, `up`, `mode`, `shading`, `projection` or section `axis` |
+| `… must be three finite numbers` | A position, rotation, distance, point or direction has another shape |
+| `… is not a valid regular expression` | A pattern in `match` or `partPattern` does not compile |
+| `… names "…", which is not a layer` | A source or scene refers to a layer that does not exist |
+| `… needs either "part" or "at"` | A note has no anchor, or both |
+| `… uses a scheme that is not allowed` | A `url` or `href` uses something other than `http:`, `https:`, `data:`, `blob:` or a relative address |
+
+:::warning[Some mistakes pass the check]
+Unknown fields are ignored, so look for a typo first when a setting has no effect. An unknown view
+name starts at `iso`, and later leaves the camera where it is. An unknown finish name stops the viewer
+while it loads the model.
+:::
+
+To check a definition in a test or a generator, call
+[`parseStageDefinition`](./build-your-own-controls.mdx#check-a-definition-without-a-browser).

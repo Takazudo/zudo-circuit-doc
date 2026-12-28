@@ -1,20 +1,22 @@
 ---
 title: The first run
-description: pnpm circuit:doctor and pnpm dev — what to expect the first time you open a generated project.
+description: What pnpm circuit:doctor and pnpm dev show the first time you open a generated project.
 sidebar_position: 4
 ---
 
-## `pnpm circuit:doctor`
+Run two commands in a new project: `pnpm circuit:doctor` to check your setup, and `pnpm dev` to open
+the site.
 
-Run this before anything else. It reports every required and optional tool, whether
-`circuit.config.ts` loads and validates, and whether every file it declares is present — without
-touching the evidence or the site:
+## Check your setup
 
 ```sh
 pnpm circuit:doctor
 ```
 
-```
+`doctor` reports every required and optional tool, whether `circuit.config.ts` loads and validates,
+and whether every file it declares is present. It does not touch the evidence or the site.
+
+```text title="Example output"
 ITEM            LEVEL     STATUS   DETAIL
 node            required  ok       v26.15.1 (engines >=26.15.0)
 config          required  ok       circuit.config.ts
@@ -28,31 +30,32 @@ easyeda2kicad   optional  missing  `pipx install easyeda2kicad` (optional helper
 doctor: every required item is present
 ```
 
-`doctor` exits `0` as long as every **required** row is `ok` — a fresh, CAD-disabled project (the
-default) is expected to show `docker` and `chrome` as `missing` and `kicad image` as `n/a`. Exit
-`1` means a required row failed (usually `python`, or `config` with a validation error); exit `2`
-is a usage error. See [Reference → Capability & tool matrix](../reference/capability-matrix.mdx)
-for what each row gates.
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Every **required** row is `ok` |
+| `1` | A required row failed, usually `python`, or `config` with a validation error |
+| `2` | Usage error |
 
-## `pnpm dev`
+:::note
+A new project has CAD disabled. It is normal for it to show `docker` and `chrome` as `missing` and
+`kicad image` as `n/a`.
+:::
+
+The [capability and tool matrix](../reference/capability-matrix.mdx) explains what each row gates.
+
+## Open the site
 
 ```sh
 pnpm dev
 ```
 
-starts the zudo-doc dev server (`zfb dev`) for `doc/`. A generated project ships with zero
-components, so the site opens with an honest, empty catalog rather than placeholder data — the
-[Concepts](../concepts/) section explains why "empty" is a real, checked state rather than a
-missing feature.
+This generates the component pages, then starts the zudo-doc dev server for `doc/`. A generated
+project ships with zero components, so the site opens with an empty catalog instead of placeholder
+data. [The evidence contract](../concepts/evidence-contract.mdx) explains how a component is recorded.
 
-Component pages are generated from evidence, not hand-written; `pnpm dev` does not regenerate them
-for you on every change. Once you have evidence to project, run
+Component pages are generated from evidence, not written by hand. While `pnpm dev` runs, it
+regenerates them when the evidence, the publication selection or the config changes. To regenerate
+them without the dev server, run `pnpm circuit:generate`. See [`generate`](../reference/cli.mdx#generate)
+in the CLI reference.
 
-```sh
-pnpm circuit:generate --watch
-```
-
-alongside `pnpm dev` in a second terminal, or just re-run `pnpm circuit:generate` after editing
-evidence — see [Reference → CLI](../reference/cli.mdx#generate).
-
-Next: [The first task](./first-task.mdx).
+Next, begin [the first task](./first-task.mdx).

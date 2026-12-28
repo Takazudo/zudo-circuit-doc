@@ -1,13 +1,13 @@
 ---
 title: circuit.config.ts
-description: Every field of the CircuitConfig contract, its default, and the validation errors the loader raises.
+description: Look up every configuration field, its default, and the errors the loader raises.
 sidebar_position: 3
 ---
 
-`circuit.config.ts` sits at the project root and is loaded by dynamic import, relying on Node's
-native TypeScript type stripping — no bundler, no build step. Its canonical form:
+`circuit.config.ts` sits at the project root. It tells every command where your evidence, publication
+files and doc site are. The initializer writes a working one, so you usually edit only the fields you need:
 
-```ts
+```ts title="circuit.config.ts"
 import type { CircuitConfig } from "@takazudo/zudo-circuit-doc/config";
 
 export default {
@@ -16,27 +16,31 @@ export default {
 } satisfies CircuitConfig;
 ```
 
-The type-only import is erased by type stripping, so the file loads in a fresh scaffold before
+Node loads the file by dynamic import with its native TypeScript type stripping, so there is no bundler and
+no build step. The type-only import is erased by type stripping, so the file loads in a fresh scaffold before
 `pnpm install`. `defineCircuitConfig()` also exists as an optional identity helper for the same
 shape.
 
-**Every path field is relative to this file's own directory**, and every path is rejected if it's
-absolute, uses backslashes, or escapes the directory with `..`. The loader resolves all of them to
-absolute paths before anything else runs, so "absent file" and "empty file" stay distinguishable in
-one place (the CLI/adapter), never confused inside the schema check itself.
+:::note[Paths]
+Every path field is relative to this file's own directory. A path is rejected if it's absolute, uses
+backslashes, or escapes the directory with `..`.
+:::
+
+The loader resolves all paths to absolute ones before anything else runs, so "absent file" and "empty
+file" stay distinguishable in one place (the CLI/adapter), never confused inside the schema check itself.
 
 ## Top-level fields
 
 | Field | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `configVersion` | Yes | — | Must be exactly `1` |
-| `root` | No | `"."` | The project data root; used as the validator's `projectRoot`/cwd, the default `cad.footprintPathBase`, and the base for paths stored *inside* evidence data (for example, `inventoryProvider` generator spec paths) |
+| `root` | No | `"."` | The project data root. Used as the validator's `projectRoot`/cwd, the default `cad.footprintPathBase`, and the base for paths stored *inside* evidence data (for example, `inventoryProvider` generator spec paths) |
 | `project` | Yes | — | `{ name, title }`, both non-empty strings |
 | `docs` | Yes | — | See below |
 | `evidence` | Yes | — | See below |
-| `inventoryProvider` | Yes | — | `{ kind: "manual" }` or `{ kind: "led-generator-v1", specs, fit?, mpnFromValueLcsc? }` — see [Concepts → Inventory profiles](../concepts/inventory-profiles.mdx) |
+| `inventoryProvider` | Yes | — | `{ kind: "manual" }` or `{ kind: "led-generator-v1", specs, fit?, mpnFromValueLcsc? }`. See [Inventory profiles](../concepts/inventory-profiles.mdx) |
 | `publication` | Yes | — | See below |
-| `cad` | Yes | — | `{ enabled: false, libraryName? }` or the full enabled shape — see below |
+| `cad` | Yes | — | `{ enabled: false, libraryName? }` or the full enabled shape. See below |
 | `validation` | No | `{}` | See below |
 | `scan` | No | `undefined` (no overrides) | `ScanPolicyConfig` overrides for scan thresholds, expected counts, and declared public canonical footprints |
 | `browserSmoke` | No | `undefined` | `{ representatives: [...] }` |
@@ -48,9 +52,9 @@ one place (the CLI/adapter), never confused inside the schema check itself.
 | `root` | Yes | — | The zudo-doc site directory, e.g. `"doc"` |
 | `generatedContent` | Yes | — | Where generated component MDX is written. The route `/docs/components/` itself is fixed in v1 |
 | `preflight` | Yes | — | Where `generate` writes the preflight report JSON |
-| `publicRoot` | Yes | — | zudo-doc's `public/` directory; previews go under `<publicRoot>/assets/component-previews/{footprints,models}` |
+| `publicRoot` | Yes | — | zudo-doc's `public/` directory. Previews go under `<publicRoot>/assets/component-previews/{footprints,models}` |
 | `dist` | Yes | — | The built-site directory `check-built`/`scan`/`check-browser` read by default |
-| `agentResources` | No | `true` | Generated pages link `/docs/claude/` and `/docs/claude/skills/<owner>/` (needs a zudo-doc `docSources` entry with the `claude-code` preset); owner-skill DENY requires this flag off and the matching host `docSources` entry removed — see [Denying owner skills and package membership](../concepts/publication.mdx#denying-owner-skills-and-package-membership) |
+| `agentResources` | No | `true` | Generated pages link `/docs/claude/` and `/docs/claude/skills/<owner>/` (needs a zudo-doc `docSources` entry with the `claude-code` preset). Owner-skill DENY requires this flag off and the matching host `docSources` entry removed. See [Denying owner skills and package membership](../concepts/publication.mdx#denying-owner-skills-and-package-membership) |
 | `generatedMarker` | No | the neutral marker | A custom generated-page marker string (single line) |
 | `generatedNotice` | No | `true`, unless `generatedMarker` is a legacy marker and this is unset (then `false`) | Whether generated pages carry the generated-page notice paragraph. Set it explicitly to decouple the notice from the marker, e.g. a custom marker with no notice, or a legacy marker with a notice |
 | `integrationGloss` | No | `null` | An optional JSON file `{ domain: text }` |
@@ -74,7 +78,7 @@ one place (the CLI/adapter), never confused inside the schema check itself.
 
 ## `inventoryProvider`
 
-```ts
+```ts title="Two alternatives"
 { kind: "manual" }
 // or
 {
@@ -88,31 +92,31 @@ one place (the CLI/adapter), never confused inside the schema check itself.
 }
 ```
 
-`kind` must be one of the two registered values; `led-generator-v1`'s `specs` array must be
+`kind` must be one of the two registered values. `led-generator-v1`'s `specs` array must be
 non-empty. Each spec path is relative to this config file. Its optional nonblank `board` overrides
 the board name read from that generator's `PROJECT_NAME`.
 
 `fit` is optional and defaults to `"line"`, preserving the existing line-level `dnp` behavior.
 Set it to `"placement"` when each generated placement carries its own `dnp`. In placement mode,
-a line with both fitted and DNP placements contributes to both fitted and DNP line totals; line mode
+a line with both fitted and DNP placements contributes to both fitted and DNP line totals. Line mode
 keeps its existing one-state-per-line counts. If a line and one of its placements both declare
 `dnp`, their values must agree.
 
 `mpnFromValueLcsc` is an optional finite list of reviewed LCSC C-numbers (for example
 `["C144397"]`). Each value must match `^C[0-9]+$`, be unique, and identify an LCSC code present
-in the generator output; only those listed codes take the generated component `value` as the MPN.
+in the generator output. Only those listed codes take the generated component `value` as the MPN.
 No provider option skips generator symbol/footprint parity checks.
 
-See [Concepts → Inventory profiles](../concepts/inventory-profiles.mdx) for how these options affect
+See [Inventory profiles](../concepts/inventory-profiles.mdx) for how these options affect
 inventory declarations and checks.
 
 ## `publication`
 
 | Field | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `selection` | Yes | — | Path to `selection.json` — see [Publication schemas](./schemas.mdx#selection-json) |
-| `assets` | Yes | — | Path to `assets.json` — see [Publication schemas](./schemas.mdx#assets-json) |
-| `matrix` | No | package preset `component-evidence-v1` | Path to a custom `FieldKey → PUBLISH \| DENY` matrix JSON; see [Denying owner skills and package membership](../concepts/publication.mdx#denying-owner-skills-and-package-membership) for owner-skill prerequisites and package-membership behavior |
+| `selection` | Yes | — | Path to `selection.json`. See [Publication schemas](./schemas.mdx#selection-json) |
+| `assets` | Yes | — | Path to `assets.json`. See [Publication schemas](./schemas.mdx#assets-json) |
+| `matrix` | No | package preset `component-evidence-v1` | Path to a custom `FieldKey → PUBLISH \| DENY` matrix JSON. See [Denying owner skills and package membership](../concepts/publication.mdx#denying-owner-skills-and-package-membership) for owner-skill prerequisites and package-membership behavior |
 
 ## `cad`
 
@@ -134,16 +138,16 @@ Discriminated on `enabled`:
 | `footprintMasterRoot` | Yes | — | Where footprints are authored/merged |
 | `footprintLibraryRoot` | Yes | — | The `.pretty` library directory footprints must also match byte-for-byte |
 | `modelRoot` | Yes | — | The `.3dshapes` directory |
-| `modelLocatorPrefix` | Yes | — | A KiCad model locator prefix such as `${KIPRJMOD}/../../footprints/kicad/<lib>.3dshapes/` — **not** a filesystem path |
+| `modelLocatorPrefix` | Yes | — | A KiCad model locator prefix such as `${KIPRJMOD}/../../footprints/kicad/<lib>.3dshapes/`, **not** a filesystem path |
 | `footprintPathBase` | No | `root` | Base for footprint paths recorded in preview manifests |
-| `previewRenderer` | Yes | — | `{ image, version, platform, layers[], theme, options[] }` — the pinned KiCad container and render settings |
+| `previewRenderer` | Yes | — | `{ image, version, platform, layers[], theme, options[] }`: the pinned KiCad container and render settings |
 | `limits` | No | see below | Partial override of the byte-size limits |
 
 A project doesn't need to invent its own `previewRenderer`: the package exports
 `DEFAULT_PREVIEW_RENDERER`, which most projects can reuse rather than re-typing the pinned image
 digest:
 
-```ts
+```ts title="circuit.config.ts"
 import type { CircuitConfig } from "@takazudo/zudo-circuit-doc/config";
 import { DEFAULT_PREVIEW_RENDERER } from "@takazudo/zudo-circuit-doc/config";
 
@@ -178,8 +182,8 @@ export default {
 `pnpm previews:generate` (`footprints generate`) needs Docker to pull and run that image; without it
 you'll see `footprint preview root is missing; run \`pnpm previews:generate\`` or `footprint preview
 manifest is missing; run \`pnpm previews:generate\``. STEP files are optional cosmetic input to CAD
-authoring — see [Concepts → CAD fidelity](../concepts/cad-fidelity.mdx) for what's actually required
-(WRL) versus optional (STEP).
+authoring. See [CAD fidelity](../concepts/cad-fidelity.mdx) for what's actually required (WRL) versus
+optional (STEP).
 
 These reference limits can be overridden per key under `cad.limits`:
 
@@ -193,8 +197,8 @@ These reference limits can be overridden per key under `cad.limits`:
 
 | Field | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `pythonMinVersion` | No | `"3.10"` | `"MAJOR.MINOR"`; must be ≥ `3.10` |
-| `policy` | No | `null` | Path to a data-driven project policy JSON — see [Schemas → `validation.policy`](./schemas.mdx#validation-policy) for the shape and every check type |
+| `pythonMinVersion` | No | `"3.10"` | `"MAJOR.MINOR"`. Must be ≥ `3.10` |
+| `policy` | No | `null` | Path to a data-driven project policy JSON. See [`validation.policy`](./schemas.mdx#validation-policy) for the shape and every check type |
 | `userAgent` | No | `null` | Sent as the `User-Agent` header for online source fetches |
 
 ## `scan` (overrides only)
@@ -202,14 +206,14 @@ These reference limits can be overridden per key under `cad.limits`:
 `minimumOwnedCanaries`, `minimumOwnedFiles`, `minimumSiteCanaries`, `minimumSiteFiles`,
 `expectedWithheld` (all non-negative integers), and `positiveControlRecord` (a slug, or `null` to
 pick one deterministically). Omitting `scan` entirely means "derive a proportional policy from the
-resolved config" — a project supplies nothing and gets a proportional policy based on its own
+resolved config": a project supplies nothing and gets a proportional policy based on its own
 configuration.
 
 `publicCanonicalFootprints` is an optional list of footprint filename stems, such as `"R0603"`.
 Use it when a published package's canonical KiCad footprint is cited as an evidence source and its
 `sha256` field is denied by the publication matrix. These are names, not paths or hash strings:
 
-```ts
+```ts title="circuit.config.ts"
 scan: {
   publicCanonicalFootprints: ["R0603"],
 },
@@ -232,7 +236,7 @@ text. OWNED always scans the full canary set, so the declaration cannot hide a l
 package owns. Keep `cad.footprintMasterRoot` and `cad.footprintLibraryRoot` byte-identical as
 required by the footprint preview contract. When an evidence source cites the master copy, a
 divergent library copy derives a different digest, so that source canary receives no SITE
-subtraction; preview generation and checking also reject the divergent copies.
+subtraction. Preview generation and checking also reject the divergent copies.
 
 ## `browserSmoke`
 
@@ -253,7 +257,7 @@ route starting with `/`. For example:
 whose built page publishes a component-references section with a model is the deep-interaction page (dialogs,
 SPA navigation, forced failures); every entry with references is checked at every viewport/theme.
 
-**Leaving `browserSmoke` unset is a supported default, not an oversight.** With no config value and
+Leaving `browserSmoke` unset is a supported default, not an oversight. With no config value and
 no `--representatives` flag, `check-browser` derives up to 3 representatives itself, in this order:
 
 1. Read the preflight report's published record slugs, sorted.
@@ -269,8 +273,8 @@ no `--representatives` flag, `check-browser` derives up to 3 representatives its
    `{ kind: "derived <slug>", identity: <page title, i.e. the MPN>, path: "/docs/components/records/<slug>/" }`.
 
 Zero published records is a legitimate "declared-zero project" and still exits `0` (nothing to
-smoke). Published records that exist but none of which qualifies exits `4` — see
-[CLI → `check-browser`](./cli.mdx#check-browser) for the exact messages.
+smoke). Published records that exist but none of which qualifies exits `4`. See
+[`check-browser`](./cli.mdx#check-browser) for the exact messages.
 
 ## Validation errors
 
@@ -287,11 +291,11 @@ A `CONFIG_INVALID` error lists **every** issue at once (never just the first one
 dotted field path and message. For example, a config missing `docs.dist` and `cad.enabled`, with a
 stray top-level `extraTypo` key, reports all three together:
 
-```
+```text
 CONFIG_INVALID: docs.dist is required; cad.enabled is required; extraTypo unknown key
 (allowed: configVersion, root, project, docs, evidence, inventoryProvider, publication,
 cad, validation, scan, browserSmoke)
 ```
 
-Unknown keys anywhere in the shape are reported by name, listing every allowed key at that level —
-a typo in a field name fails loudly instead of being silently ignored.
+Unknown keys anywhere in the shape are reported by name, listing every allowed key at that level.
+A typo in a field name fails loudly instead of being silently ignored.

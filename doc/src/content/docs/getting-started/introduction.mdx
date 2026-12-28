@@ -1,0 +1,56 @@
+---
+title: Introduction
+description: What zudo-circuit-doc is, who it is for, and which package does what.
+sidebar_position: 1
+---
+
+`zudo-circuit-doc` helps you build a circuit project whose decisions, component evidence and open
+questions stay visible in its documentation. It is for people who develop circuits with an agent,
+and for people who maintain the resulting evidence themselves.
+
+A new project gives you:
+
+- a project brief
+- an agent workflow that Claude Code and Codex share
+- an initially empty component catalog
+- commands that validate evidence and regenerate the site
+
+You can start documenting an idea before you choose a component or create any CAD file.
+
+## Start in three steps
+
+1. [Create a project](./create-a-project.mdx) with `pnpm create zudo-circuit-doc my-circuit`.
+   Check the [requirements](./requirements.mdx) first.
+2. In the new directory, run `pnpm circuit:doctor`, then `pnpm dev` to open its site.
+   [The first run](./first-run.mdx) explains the output.
+3. [Begin your first task](./first-task.mdx): write the project brief, then add a component once
+   you know its exact part number.
+
+[What you get](./generated-project.mdx) shows the generated files, and
+[Current limitations](./limitations.mdx) lists what is not included.
+
+## The three packages
+
+| Package | What it does |
+| --- | --- |
+| [`create-zudo-circuit-doc`](https://www.npmjs.com/package/create-zudo-circuit-doc) | Creates a project once |
+| [`@takazudo/zudo-circuit-doc`](https://www.npmjs.com/package/@takazudo/zudo-circuit-doc) | The runtime a project depends on: its commands, evidence checks and component pages |
+| [`@takazudo/zudo-model-stage`](https://www.npmjs.com/package/@takazudo/zudo-model-stage) | The interactive [3D viewer](../model-viewer/index.mdx). It is part of the runtime, has no circuit code, and also works alone in any zfb site or in plain HTML |
+
+The generated documentation site runs on [zudo-doc](https://github.com/zudolab/zudo-doc).
+
+## What this site covers
+
+This site documents the software. Your project's own `doc/` directory is a separate site for *your
+circuit*: its authored project pages and generated component pages are the output of the work
+described here.
+
+| Section | Read it to |
+| --- | --- |
+| Getting Started | Go from installation to the first task |
+| [Concepts](../concepts/index.mdx) | Understand the evidence, publication, CAD and file ownership rules |
+| [Workflows](../workflows/index.mdx) | See the tasks an agent carries out in a generated project |
+| Claude Skills | Read the skills and agent instructions that a generated project ships with |
+| [3D Viewer](../model-viewer/index.mdx) | Try the viewer and put a 3D model on your own page |
+| [Reference](../reference/index.mdx) | Look up commands, configuration, schemas and generated files |
+| [Changelog](../changelog/index.mdx) | See what changed in each package |

@@ -1,0 +1,80 @@
+---
+title: Use it in plain HTML
+description: Copy one folder to any web server and mount the viewer with a few lines of script.
+sidebar_position: 7
+---
+
+The package ships a finished browser build in its `standalone/` folder, with three.js inside. Copy
+the folder to any web server. There is nothing to install or build.
+
+## Get the files
+
+Download the package and take the folder out of it:
+
+```sh
+npm pack @takazudo/zudo-model-stage
+tar -xzf takazudo-zudo-model-stage-*.tgz
+cp -r package/standalone ./standalone
+```
+
+Keep the whole folder together. `model-stage.js` loads the other scripts when it needs them, and
+`THIRD-PARTY-LICENSES.txt` covers the bundled code.
+
+## Mount the viewer
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./standalone/model-stage.css" />
+  </head>
+  <body>
+    <div id="viewer"></div>
+    <script type="module">
+      import { mountModelStage } from "./standalone/model-stage.js";
+
+      const viewer = mountModelStage(document.querySelector("#viewer"), {
+        src: "./enclosure.glb",
+        title: "Enclosure",
+      });
+    </script>
+  </body>
+</html>
+```
+
+:::warning[Open the page through a web server]
+Browsers refuse module scripts from `file:` URLs. For a local try, run
+`python3 -m http.server` in the folder.
+:::
+
+`mountModelStage` takes the [props of `<ModelStage>`](./show-a-model.mdx#props). If you leave `id` out,
+each viewer on the page gets its own.
+
+## Choose a theme
+
+The viewer follows the system's light or dark setting. To fix one, set `data-theme="light"` or
+`data-theme="dark"` on `<html>`.
+
+## Remove the viewer
+
+`viewer.dispose()` releases the WebGL context and empties the element. You can then mount a viewer in
+the same element again. Mounting twice without `dispose()` throws an error.
+
+## Use your own bundler
+
+A page with its own bundler imports the same function from the package instead of the `standalone/`
+folder. Install `@takazudo/zfb` beside it, because this entry point needs it:
+
+```sh
+pnpm add @takazudo/zudo-model-stage @takazudo/zfb
+```
+
+```ts
+import { mountModelStage } from "@takazudo/zudo-model-stage/mount";
+import "@takazudo/zudo-model-stage/styles.css";
+import "@takazudo/zudo-model-stage/tokens.css";
+
+const viewer = mountModelStage(document.querySelector("#viewer")!, { src: "/enclosure.glb" });
+```

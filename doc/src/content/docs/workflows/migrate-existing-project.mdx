@@ -1,17 +1,18 @@
 ---
-title: Migrating an existing in-repo component-docs project
-description: Moving a project with its own component-evidence tooling onto the packaged runtime and initializer.
+title: Migrate an existing project
+description: Move a project with its own component-evidence tooling onto the packaged runtime.
 sidebar_position: 3
 ---
 
-If your project already has its own component-evidence pipeline, it may include a custom generator
-under `doc/component-docs/`, hand-written CLI scripts and a project-specific `package.json` script
-graph. This page walks through moving evidence validation and publication to
-`@takazudo/zudo-circuit-doc` and `circuit.config.ts`, while retaining project-specific records and
-commands where needed.
+Move evidence validation and publication to `@takazudo/zudo-circuit-doc` and `circuit.config.ts`, and
+keep project-specific records and commands where you need them. This page is for a project that
+already has its own component-evidence pipeline, for example a custom generator under
+`doc/component-docs/`, hand-written CLI scripts and a project-specific `package.json` script graph.
 
+:::warning
 This is a reviewed migration, not a find-and-replace. Check each step against the files and behavior
 your project currently uses.
+:::
 
 ## 1. Move the instance selection
 
@@ -20,62 +21,62 @@ If the old generator keeps its publication selection in a TypeScript module, map
 optional `documentExceptions`, `expect`) to the package's JSON selection file. Each selected record
 must have exactly one document selection or document exception; omitted `documentExceptions` means
 an empty list. The runtime reads this schema-validated file at
-`circuit/publication/selection.json` — see [Reference → Publication
-schemas](../reference/schemas.mdx#selection-json) for its exact shape. Keep any separate
-document-verification history as a project-owned record if you still need it; it has no equivalent
-field in the config contract and is not consumed during generation.
+`circuit/publication/selection.json`. [Publication schemas](../reference/schemas.mdx#selection-json)
+has its exact shape.
+
+Keep any separate document-verification history as a project-owned record if you still need it. It
+has no equivalent field in the config contract and is not consumed during generation.
 
 ## 2. Move the direct-routing fixture
 
 Place the direct-routing fixture at
 `.claude/skills/component-spec-audit/references/direct-routing.json` and set `evidence.directRouting`
-in `circuit.config.ts` to that path (see [Reference → `circuit.config.ts`](../reference/config.mdx#evidence)).
+in [`circuit.config.ts`](../reference/config.mdx#evidence) to that path.
 The fixture's JSON shape stays the same.
 
 ## 3. Choose an inventory provider
 
-If the existing inventory comes from board-generator scripts, set
-`inventoryProvider.kind` to `"led-generator-v1"` and list those scripts in
-`inventoryProvider.specs`. Add `board` to a spec when config should declare its expected board
+**If the inventory comes from board-generator scripts**, set `inventoryProvider.kind` to
+`"led-generator-v1"` and list those scripts in `inventoryProvider.specs`. Add `board` to a spec when config should declare its expected board
 name instead of reading it from the generator's `PROJECT_NAME`. The inventory JSON's
 `generator_specs` field must match the configured declarations: a path for a spec without an
-explicit board, or a normalized `{ board, spec }` entry for a board-scoped spec. See
-[Concepts → Inventory profiles](../concepts/inventory-profiles.mdx) for placement fit, the reviewed
-`mpnFromValueLcsc` list, and the parity checks these options retain.
+explicit board, or a normalized `{ board, spec }` entry for a board-scoped spec.
 
-Otherwise, use the generic `{ kind: "manual" }` profile. Under this profile, the inventory JSON's
-`generator_specs` field must be `[]` — not omitted or filled with stale paths from a generator that
-no longer runs. See [Concepts → Inventory profiles](../concepts/inventory-profiles.mdx).
+**Otherwise**, use the generic `{ kind: "manual" }` profile. Under this profile, the inventory JSON's
+`generator_specs` field must be `[]`. Do not omit it or fill it with stale paths from a generator that
+no longer runs.
+
+[Inventory profiles](../concepts/inventory-profiles.mdx) describes both, including placement fit, the
+reviewed `mpnFromValueLcsc` list, and the parity checks these options retain.
 
 ## 4. Move project validation policy
 
 If the old validator has project-specific gates, represent them in a policy JSON file and point
 `validation.policy` at it:
 
-```ts
+```ts title="circuit.config.ts"
 validation: {
   policy: "circuit/policy.json",
 },
 ```
 
-See [Reference → Publication schemas → `validation.policy`](../reference/schemas.mdx#validation-policy)
-for the available check types and options. Move each existing assertion deliberately and compare
+See [`validation.policy`](../reference/schemas.mdx#validation-policy) for the available check types and
+options. Move each existing assertion deliberately and compare
 the new policy's results with the old validator before relying on it.
 
 ## 5. Write the publication assets allowlist
 
 A project without a formal `doc/public/` review may already serve files that a fresh `scan` flags.
 Run `zudo-circuit-doc scan` early, then either move each flagged file out of `publicRoot` or add it
-to `circuit/publication/assets.json` with a reason. See [Concepts → Publication](../concepts/publication.mdx#the-assets-allowlist)
-for restricted extensions and the preview files exempt by default.
+to `circuit/publication/assets.json` with a reason. [Publication](../concepts/publication.mdx#the-assets-allowlist)
+lists the restricted extensions and the preview files exempt by default.
 
 ## 6. Pick browser-smoke representatives
 
 `check-browser` can derive up to three representatives once records are published, so
-`browserSmoke.representatives` is optional. Set it in [Reference → `circuit.config.ts` →
-`browserSmoke`](../reference/config.mdx#browsersmoke) when you want specific component pages tested.
-Choose pages that represent different component types and availability states; the configured list
-stays stable as records are added.
+[`browserSmoke.representatives`](../reference/config.mdx#browsersmoke) is optional. Set it when you want
+specific component pages tested. Choose pages that represent different component types and availability
+states. The configured list stays stable as records are added.
 
 ## What cannot be ported
 
@@ -83,6 +84,13 @@ stays stable as records are added.
   your host's deployment workflow so it publishes the built `doc/dist/` output.
 - **Custom pre-build steps.** The generated root `build` script runs the runtime's model and page
   generation followed by the site build. Add any project-specific preparation to the root
-  `package.json` `scripts.build` entry before those commands, for example:
-  `"build": "node tools/prepare-docs.mjs && zudo-circuit-doc models && zudo-circuit-doc generate && pnpm --dir doc build"`.
-  Root scripts are project-owned; see [Concepts → Ownership and upgrades](../concepts/ownership-and-upgrades.mdx#who-owns-what).
+  `package.json` `scripts.build` entry before those commands. Root scripts are
+  [project-owned](../concepts/ownership-and-upgrades.mdx#who-owns-what).
+
+```json title="package.json"
+{
+  "scripts": {
+    "build": "node tools/prepare-docs.mjs && zudo-circuit-doc models && zudo-circuit-doc generate && pnpm --dir doc build"
+  }
+}
+```

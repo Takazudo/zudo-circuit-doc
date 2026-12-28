@@ -1,0 +1,172 @@
+---
+title: Describe an assembly
+description: Build a stage definition step by step, with named layers, part facts and scenes.
+sidebar_position: 3
+---
+
+A stage definition is a JSON file that says which model files to load and how to sort what is in
+them. In this tutorial you write one for the synth module from the [live demo](./live-demo.mdx).
+
+Download [demo-module.glb](/models/demo-module.glb) into `doc/public/models/` to follow along, or use
+a model of your own and adapt the names.
+
+## 1. Name the source
+
+Create `module.stage.json` beside the model. A definition needs a `version`, a `title` and at least
+one source. The `url` is relative to the JSON file.
+
+```json title="doc/public/models/module.stage.json"
+{
+  "version": 1,
+  "title": "Synth module",
+  "sources": [{ "id": "module", "url": "demo-module.glb" }]
+}
+```
+
+Show it on a page:
+
+```mdx
+<ModelStage src="/models/module.stage.json" id="module" title="Synth module" />
+```
+
+Without layers of your own, every top-level node of the file becomes one. Open **Layers** to see the
+names that the file uses: `panel`, `controls`, `control-board`, `core-board`, `core-parts`, `headers`
+and `hardware`.
+
+## 2. Sort it into layers
+
+Add `layers` to give those nodes readable names, and to say how far each one travels when the reader
+presses **Explode**:
+
+```json title="doc/public/models/module.stage.json"
+{
+  "version": 1,
+  "title": "Synth module",
+  "sources": [{ "id": "module", "url": "demo-module.glb" }],
+  "layers": [
+    { "id": "panel", "label": "Panel", "match": "panel", "explode": [0, 0, 34] },
+    {
+      "id": "controls",
+      "label": "Controls",
+      "match": "controls",
+      "explode": [0, 0, 14],
+      "layers": [
+        {
+          "id": "knobs",
+          "label": "Knobs",
+          "match": "/~(knob|skirt|pointer)$/",
+          "explode": [0, 0, 44]
+        }
+      ]
+    },
+    { "id": "control-board", "label": "Control board", "match": "control-board" },
+    { "id": "headers", "label": "Headers", "match": "headers", "explode": [0, 0, -13] },
+    {
+      "id": "core-board",
+      "label": "Core board",
+      "match": "core-board",
+      "explode": [0, 0, -28],
+      "layers": [
+        { "id": "components", "label": "Components", "match": "core-parts", "explode": [0, 0, -12] }
+      ]
+    },
+    {
+      "id": "hardware",
+      "label": "Spacers and screws",
+      "match": "hardware",
+      "explode": [0, 0, -13],
+      "uncut": true
+    }
+  ]
+}
+```
+
+- **`match`** compares node names. A rule on a group, such as `controls`, covers everything in it.
+  Text between slashes is a regular expression.
+- **`explode`** is a distance in millimetres along X, Y and Z. +Z faces the reader. A nested layer
+  adds its own distance to its parent's, so the knobs travel 58 mm.
+- **`uncut`** keeps the screws whole when a section cuts the rest.
+
+A mesh joins the first layer that matches, nested layers first. Anything left over appears under
+**Other**, so nothing disappears silently.
+
+## 3. Make parts selectable
+
+One physical part is often several nodes. In this file the oscillator chip is `U3~body`, `U3~pin1` and
+so on. `partPattern` is a regular expression whose first group names the part, so all of them select
+together as `U3`. `parts` adds what the reader sees after selecting it.
+
+Add these two fields beside `layers`:
+
+```json
+{
+  "partPattern": "^([^~]+)",
+  "parts": {
+    "U3": {
+      "label": "Oscillator core",
+      "facts": [
+        ["Package", "SOIC-16W"],
+        ["Role", "Sawtooth core"]
+      ]
+    },
+    "RV1": { "label": "Coarse tune", "facts": [["Value", "100 kΩ linear"]] }
+  }
+}
+```
+
+A part can also link to a page, for example its component record. Add `href`, and `linkLabel` for the
+text of the link.
+
+## 4. Prepare scenes
+
+A scene is a named arrangement that the reader reaches with one click. The first scene is the one the
+viewer starts in. Add `scenes`, and `notes` for labels pinned to a part or a point:
+
+```json
+{
+  "scenes": [
+    { "id": "assembled", "label": "Assembled" },
+    { "id": "exploded", "label": "Exploded", "explode": 1, "notes": true },
+    {
+      "id": "boards",
+      "label": "Boards",
+      "layers": { "panel": "ghost", "controls": "ghost" },
+      "view": "back"
+    },
+    {
+      "id": "inside",
+      "label": "Cut open",
+      "section": { "axis": "x", "at": 0.76 },
+      "view": "right"
+    }
+  ],
+  "notes": [
+    { "label": "Tuning", "part": "RV1" },
+    { "label": "Oscillator core", "part": "U3" }
+  ]
+}
+```
+
+A scene starts from the plain definition, not from the scene before it. Name everything that should
+differ from the assembled view, and nothing else.
+
+## The result
+
+This is the finished definition. Press the button to load it, then try each scene and click the
+orange knob.
+
+<ModelStage src="/models/demo-tutorial.stage.json" id="tutorial" title="Synth module" load="click" />
+
+You can open [the complete file](/models/demo-tutorial.stage.json) to compare it with yours.
+
+## If something looks wrong
+
+| What you see | What to check |
+| --- | --- |
+| "The 3D view could not be loaded." | The browser console names the field and the problem, such as `scenes[2].layers names "panle", which is not a layer` |
+| A layer is missing from the panel | No mesh matched it. The console lists every such layer |
+| Parts appear under **Other** | No layer matched their names. Load the file without `layers` to see the names |
+| The model lies on its side, or is far too large | Set [`up` and `unit`](./stage-definition.mdx#sources) on the source |
+| `pnpm check:site` fails | [List both files](./show-a-model.mdx#allow-the-file-to-be-published) in `assets.json` |
+
+[The stage definition](./stage-definition.mdx) describes every field.

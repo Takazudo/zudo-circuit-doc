@@ -1,19 +1,19 @@
 ---
 title: How Claude Code and Codex share one workflow
-description: One canonical WORKFLOW.md and two thin, near-identical entry files, so either agent can pick up work the other started.
+description: Either agent can pick up work the other started, because both read one canonical WORKFLOW.md.
 sidebar_position: 2
 ---
 
-A generated project supports both Claude Code and Codex out of the box (`--agent both`, the
-initializer's default), without maintaining two workflows.
+A generated project supports both Claude Code and Codex from the start, without maintaining two
+workflows. `--agent both` is the initializer's default.
 
 ## One canonical file, two thin pointers
 
-`circuit/WORKFLOW.md` is the entry point every agent follows, regardless of which tool runs it.
-`CLAUDE.md` (Claude Code's convention) and `AGENTS.md` (the emerging cross-tool convention Codex and
-others read) are generated as **thin, near-identical pointers**:
+`circuit/WORKFLOW.md` is the entry point every agent follows. `CLAUDE.md` is Claude Code's
+convention, and `AGENTS.md` is the cross-tool convention that Codex and others read. Both are
+generated as **thin, near-identical pointers**:
 
-```md
+```md title="CLAUDE.md and AGENTS.md"
 # Agent instructions
 
 Read [circuit/WORKFLOW.md](circuit/WORKFLOW.md) first. It is the canonical workflow for this
@@ -27,15 +27,17 @@ circuit project; this file only points to it.
   and run `pnpm circuit:generate`.
 ```
 
-Neither file restates a workflow step, a verdict, a command, or a file-ownership rule — everything
-substantive lives in `WORKFLOW.md` exactly once. `--agent claude`, `--agent codex` or `--agent none`
-write only the file(s) you ask for; `both` is the default because it's the cheaper default, not
-because both tools are assumed to be in use.
+Neither file restates a workflow step, a verdict, a command, or a file-ownership rule. Everything
+substantive lives in `WORKFLOW.md` exactly once.
 
-## Why this makes continuation possible
+To write only the files you want, pass `--agent claude`, `--agent codex` or `--agent none`. The
+default is `both` because that is the cheaper default, not because both tools are assumed to be in
+use.
 
-Because both entry points converge on the same workflow, evidence contract and command set, either
-agent can continue from the project's committed files. Sources, facts, coverage and the publication
-lock in `circuit/publication/selection.json` are durable project state; a later task can read the
-same `WORKFLOW.md`, `.claude/skills/` evidence and `pnpm circuit:check` output without relying on the
+## Why either agent can continue
+
+Both entry points lead to the same workflow, evidence contract and command set, so either agent can
+continue from the project's committed files. Sources, facts, coverage and the publication lock in
+`circuit/publication/selection.json` are durable project state. A later task reads the same
+`WORKFLOW.md`, `.claude/skills/` evidence and `pnpm circuit:check` output, and does not rely on the
 previous agent's conversation.

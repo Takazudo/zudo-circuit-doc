@@ -1,10 +1,11 @@
 ---
 title: The generated project
-description: The exhaustive file-by-file layout of a generated project, and every root script.
+description: Look up what each file and root script in a generated project is for.
 sidebar_position: 4
 ---
 
-This is the exhaustive version of [Getting Started → What you get](../getting-started/generated-project.mdx).
+This page lists every file and root script that the initializer writes. For a short tour, read
+[What you get](../getting-started/generated-project.mdx).
 
 ## Root files
 
@@ -12,21 +13,21 @@ This is the exhaustive version of [Getting Started → What you get](../getting-
 | --- | --- |
 | `package.json` | `private: true`, `"type": "module"`, `packageManager` pinned to `pnpm@11.5.2` |
 | `pnpm-workspace.yaml` | `packages: [doc]`, `minimumReleaseAge: 0`, `allowBuilds.esbuild`, and any required `trustPolicyExclude` setting |
-| `circuit.config.ts` | See [Reference → circuit.config.ts](./config.mdx) |
+| `circuit.config.ts` | The project configuration. See [circuit.config.ts](./config.mdx) |
 | `README.md` | Commands, the first circuit task, tool requirements |
 | `CLAUDE.md`, `AGENTS.md` | Thin pointers to `circuit/WORKFLOW.md`, written per `--agent` |
 | `.gitignore` | Includes `.circuit-cache/` |
-| `ZUDO_DEPS_PINS.md` | Provenance for the vendored zudo-doc scaffold — see [Concepts → Ownership and upgrades](../concepts/ownership-and-upgrades.mdx#the-scaffold-refresh-procedure) |
+| `ZUDO_DEPS_PINS.md` | Provenance for the vendored zudo-doc scaffold. See [the scaffold-refresh procedure](../concepts/ownership-and-upgrades.mdx#the-scaffold-refresh-procedure) |
 
 ## `circuit/`
 
 | Path | Purpose |
 | --- | --- |
-| `WORKFLOW.md` | The canonical workflows A–G — see [Workflows](../workflows/) |
+| `WORKFLOW.md` | The canonical [workflows A to G](../workflows/seven-workflows.mdx) |
 | `agent-task-examples.md` | Nine short example requests, English + Japanese |
 | `templates/` | The 10 unpublished authoring templates, plus the CAD asset receipt template (`.json` and `.md`) |
 | `checks/README.md` | What each check establishes, and what it doesn't |
-| `publication/selection.json`, `publication/assets.json` | Empty at scaffold time — see [Publication schemas](./schemas.mdx) |
+| `publication/selection.json`, `publication/assets.json` | Empty at scaffold time, apart from the favicon entry in `assets.json`. See [Publication schemas](./schemas.mdx) |
 | `generated/preflight.json` | The generated preflight report |
 | `cad-receipts/` | Created when the first CAD asset is acquired (not present at scaffold time) |
 
@@ -40,7 +41,7 @@ This is the exhaustive version of [Getting Started → What you get](../getting-
 | `component-spec-audit/references/new-component-workflow.md` | The step-by-step checklist Workflow B follows |
 | `circuit-spec-integration/SKILL.md` | Cross-component integration skill entry |
 | `circuit-spec-integration/references/rules.json` | `{ "schema_version": 1, "rules": [] }` at scaffold time |
-| `component-<suffix>/` | One owner bundle per exact component, created by `new-component` — see [Concepts → The evidence contract](../concepts/evidence-contract.mdx#files-of-a-v1-owner-bundle) |
+| `component-<suffix>/` | One owner bundle per exact component, created by `new-component`. See [its files](../concepts/evidence-contract.mdx#files-of-a-v1-owner-bundle) |
 
 ## `doc/` (the zudo-doc app)
 
@@ -50,9 +51,9 @@ This is the exhaustive version of [Getting Started → What you get](../getting-
 | `pages/lib/_circuit-doc-islands.ts` | Side-effect import of `@takazudo/zudo-circuit-doc/islands` |
 | `src/chrome-bindings.tsx` | Spreads `circuitDocMdxExtras` into the host's MDX component set |
 | `src/styles/global.css` | Imports the package's `styles.css` after zudo-doc's own CSS |
-| `zfb.config.ts` | `docSources [{ id: "claude", preset: "claude-code", root: "../.claude", scanRoot: ".." }]`, `docHistoryExclude ["components", "components/**"]`, `defaultLocaleOnlyPrefixes` for `/docs/components/` and `/docs/claude/`, `themePack: "graphite"` with `themePacks: ["graphite"]` (zudo-doc's default look; the allowlist keeps other theme packs out of the build), `dynamicPageTransition`, `llmsTxt`, `strictContentBridge` |
-| `src/content/docs/{project,architecture,research,decisions,verification}/` | Authored — yours to write |
-| `src/content/docs/components/**` | Generated — never hand-edited |
+| `zfb.config.ts` | `docSources [{ id: "claude", preset: "claude-code", root: "../.claude", scanRoot: ".." }]`, `docHistoryExclude ["components", "components/**"]`, `defaultLocaleOnlyPrefixes` for `/docs/components/` and `/docs/claude/`, `themePack: "graphite"` with `themePacks: ["graphite"]` (zudo-doc's default look. The allowlist keeps other theme packs out of the build), `dynamicPageTransition`, `llmsTxt`, `strictContentBridge` |
+| `src/content/docs/{project,architecture,research,decisions,verification}/` | Authored: yours to write |
+| `src/content/docs/components/**` | Generated: never hand-edited |
 | `public/assets/component-previews/**` | Generated footprint SVGs and published WRL models |
 
 **Not generated:** `boards/`, `symbols/`, `footprints/`, `manufacturing/`, any LED-specific value, or

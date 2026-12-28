@@ -1,11 +1,11 @@
 ---
 title: CAD fidelity
-description: The four fidelity classes for a CAD asset, the declared-zero exception, and what a preview does and does not prove.
+description: How a project records how well a symbol, footprint or 3D model represents the real part, and what a preview proves.
 sidebar_position: 6
 ---
 
-CAD is optional (`cad.enabled: false` by default) and, when enabled, is honest about how well a
-symbol, footprint or 3D model actually represents the exact orderable variant it's attached to.
+CAD is optional and off by default (`cad.enabled: false`). When you enable it, every symbol, footprint
+and 3D model carries a fidelity class that says how well it represents the exact orderable variant.
 
 ## The four fidelity classes
 
@@ -13,54 +13,71 @@ symbol, footprint or 3D model actually represents the exact orderable variant it
 | --- | --- |
 | `exact-vendor` | Published by the manufacturer for this exact orderable variant |
 | `family` | Represents the package or series, not proven for this specific variant (for example, a generic library footprint) |
-| `derived` | Produced from an original by a recorded transformation — the receipt keeps input hashes, the script, its parameters, and output hashes |
-| `unavailable` | No usable asset; the state is documented, and nothing is fabricated to fill the gap |
+| `derived` | Produced from an original by a recorded transformation. The receipt keeps input hashes, the script, its parameters, and output hashes |
+| `unavailable` | No usable asset. The state is documented, and nothing is fabricated to fill the gap |
 
 A familiar-looking shape is not proof of the exact variant. Every acquired asset gets a receipt
-(`circuit/cad-receipts/<ASSET_ID>.receipt.json`) recording provider, product page, filename, date,
-SHA-256 and the fidelity class with its reasoning — see the generated project's
-`circuit/templates/cad-asset-receipt.md` for the full field list.
+(`circuit/cad-receipts/<ASSET_ID>.receipt.json`) that records provider, product page, filename, date,
+SHA-256 and the fidelity class with its reasoning. The generated project's
+`circuit/templates/cad-asset-receipt.md` has the full field list.
 
-For example, a project using the generic inventory profile could publish a Texas Instruments
-TMP1075DR with a `family` footprint: the KiCad
-`SOIC-8_3.9x4.9mm_P1.27mm` footprint fits the package outline, but its pads differ from TI's own
-D0008A land-pattern recommendation. The fact record and a "shared footprint package" page notice
-say so explicitly — a passing footprint/pin check never upgrades that to `exact-vendor`.
-
-## The declared-zero exception
-
-Ordinarily, a selected PCB record with CAD disabled is a fatal configuration error — publishing a
-component page implies a package can be resolved. The one exception: with CAD **disabled** and
-`expect.packages: 0` in the selection lock, a selected PCB record resolves no package, and its page
-visibly states *"No footprint or 3D model is published for this record: CAD is not enabled for this
-project"* instead of failing the build. Setting `expect.packages` above `0` (or leaving it unset)
-keeps the original error — the exception exists for a project that hasn't turned CAD on yet, not as
-a way to silently skip a package a reviewed selection already expects.
+:::info[Example: a family footprint]
+A project that uses the generic inventory profile could publish a Texas Instruments TMP1075DR with a
+`family` footprint. The KiCad `SOIC-8_3.9x4.9mm_P1.27mm` footprint fits the package outline, but its
+pads differ from TI's own D0008A land-pattern recommendation. The fact record and a "shared footprint
+package" page notice say so explicitly. A passing footprint/pin check never upgrades that to
+`exact-vendor`.
+:::
 
 ## What a preview does and does not prove
 
-A footprint SVG or a WRL viewer is a **rendering result** — nothing more. Generating one cleanly, or
+A footprint SVG or a WRL viewer is a **rendering result** and nothing more. Generating one cleanly, or
 having it pass `footprints check`, does not prove pin correspondence, dimensional correctness, or
-physical seating. Workflow D's checklist (symbol pins vs. footprint pads vs. the datasheet pinout,
-3D model dimensions vs. the mechanical drawing) is the actual verification step; the automated
-checks only confirm that what's committed matches what the CLI would regenerate from the same
-inputs.
+physical seating.
 
-The viewer stays **WRL-only**: STEP-to-WRL conversion is not provided. Where an official KiCad
-footprint's matched STEP+WRL pair only exists in an older tagged library release than the footprint
-itself, a project may pin from that older release, or record the WRL as unavailable — either way, in
-the receipt.
+The actual verification step is the checklist in Workflow D: symbol pins against footprint pads and the
+datasheet pinout, and 3D model dimensions against the mechanical drawing. The automated checks only
+confirm that what is committed matches what the CLI would regenerate from the same inputs.
 
-## Absent models are explicit; declared WRL references remain required
+## WRL models and STEP files
 
-A mapped footprint with no model declaration may be published. Its page retains the footprint
-preview and explicitly states that no 3D model is declared and geometry/physical fit remain
-unverified. No model viewer, request or export is created. Footprint and pin-map checks still run.
-A declared model must be a valid contained **WRL**; missing, malformed, duplicate or unsafe
-references fail rather than becoming an unavailable-model state. STEP-to-WRL conversion is not
-introduced. Nullable model paths/transforms/descriptors require corresponding checks in typed
-consumers. A **STEP** file, if a project keeps one for CAD-authoring or
-mechanical-review purposes outside this site, is never required and its absence is silent: no
-warning, no check failure. The one rule that does apply when a STEP file is present or declared is
-that it must share the WRL's basename, and its path must still pass the same containment checks as
-every other CAD path (relative to `cad.modelRoot`, no `..`, no absolute paths).
+[Component records](../model-viewer/component-page-viewer.mdx) show **WRL** models only, and
+STEP-to-WRL conversion is not provided. Where an official KiCad footprint's matched STEP+WRL pair only
+exists in an older tagged library release than the footprint itself, a project may pin from that older
+release, or record the WRL as unavailable. Either way, the receipt says so.
+
+A **STEP** file that a project keeps for CAD authoring or mechanical review outside this site is never
+required, and its absence is silent: no warning, no check failure. When a STEP file is present or
+declared, it must share the WRL's basename. Its path must also pass the same containment checks as every
+other CAD path: relative to `cad.modelRoot`, no `..`, no absolute paths.
+
+Pages you write yourself can show GLB, STL and WRL models with
+[`<ModelStage>`](../model-viewer/show-a-model.mdx). Such a view is an illustration. It carries no
+fidelity class and no evidence.
+
+## When a model is missing
+
+A footprint with **no model declaration** may be published. Its page keeps the footprint preview and
+states that no 3D model is declared and that geometry and physical fit remain unverified. No model
+viewer, request or export is created. Footprint and pin-map checks still run.
+
+A **declared** model must be a valid contained WRL. Missing, malformed, duplicate or unsafe references
+fail. They never become an unavailable-model state.
+
+:::note[For typed consumers]
+Model paths, transforms and descriptors are nullable, so code that reads them needs the corresponding
+checks.
+:::
+
+## The declared-zero exception
+
+A selected PCB record with CAD disabled is normally a fatal configuration error, because publishing a
+component page implies that a package can be resolved. There is one exception. With CAD **disabled** and
+`expect.packages: 0` in the selection lock, a selected PCB record resolves no package, and the build does
+not fail. Its page visibly states:
+
+> No footprint or 3D model is published for this record: CAD is not enabled for this project
+
+Setting `expect.packages` above `0`, or leaving it unset, keeps the original error. The exception exists
+for a project that hasn't turned CAD on yet. It is not a way to silently skip a package that a reviewed
+selection already expects.

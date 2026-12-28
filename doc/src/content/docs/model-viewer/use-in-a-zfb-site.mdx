@@ -1,0 +1,84 @@
+---
+title: Use it in a zfb site
+description: Install the viewer in a zfb or zudo-doc site that is not a circuit project.
+sidebar_position: 6
+---
+
+The viewer lives in its own package, `@takazudo/zudo-model-stage`, which contains no circuit code.
+Install it in any [zfb](https://github.com/Takazudo/zudo-front-builder) or
+[zudo-doc](https://github.com/zudolab/zudo-doc) site.
+
+:::note
+A circuit project on runtime 0.7.0 or later already has all of this. Go to
+[Show a model](./show-a-model.mdx).
+:::
+
+## Set it up
+
+1. Install the package. It needs `@takazudo/zfb` 10.2 or later within version 10:
+
+   ```sh
+   pnpm add @takazudo/zudo-model-stage
+   ```
+
+2. Register the island in a module under `pages/`, where zfb's scanner finds it:
+
+   ```ts title="pages/lib/_model-stage-islands.ts"
+   import "@takazudo/zudo-model-stage/islands";
+   ```
+
+   Import that module from your page or layout. In a zudo-doc site, that is
+   `pages/docs/[[...slug]].tsx`:
+
+   ```tsx title="pages/docs/[[...slug]].tsx"
+   import "../lib/_model-stage-islands";
+   ```
+
+3. Add the styles to the site's stylesheet:
+
+   <Tabs>
+   <TabItem label="zudo-doc site" default>
+
+   ```css title="src/styles/global.css"
+   @import "@takazudo/zudo-model-stage/styles.css";
+   ```
+
+   zudo-doc already defines the colors and sizes that the viewer uses.
+
+   </TabItem>
+   <TabItem label="Other zfb site">
+
+   ```css
+   @import "@takazudo/zudo-model-stage/styles.css";
+   @import "@takazudo/zudo-model-stage/tokens.css";
+   ```
+
+   `tokens.css` holds default colors and sizes. Your own unlayered values for the same custom
+   properties win over it.
+
+   </TabItem>
+   </Tabs>
+
+4. Make the component available, as the next section shows.
+
+## Use the component
+
+In MDX pages of a zudo-doc site, register it once and write `<ModelStage>` with no import. Bind it as
+`mdxExtras` in the module that `chromeBindingsModule` names in `zfb.config.ts`:
+
+```tsx title="src/chrome-bindings.tsx"
+import { defineChromeBindings } from "@takazudo/zudo-doc/chrome-bindings";
+import { ModelStage } from "@takazudo/zudo-model-stage/component";
+
+export const chromeBindings = defineChromeBindings({ mdxExtras: { ModelStage } });
+```
+
+In a TSX page, import it:
+
+```tsx
+import { ModelStage } from "@takazudo/zudo-model-stage/component";
+
+<ModelStage src="/models/enclosure.glb" title="Enclosure" />;
+```
+
+[Show a model](./show-a-model.mdx#props) lists every prop.

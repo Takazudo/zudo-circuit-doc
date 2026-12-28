@@ -1,10 +1,11 @@
 ---
 title: What you get
-description: The generated-project layout, at a glance.
+description: The layout of a generated project, at a glance.
 sidebar_position: 6
 ---
 
-A generated project keeps two kinds of knowledge side by side, plus the site that renders both:
+A generated project keeps two kinds of knowledge side by side, agent-readable evidence and authored
+documents, plus the site that renders both:
 
 ```
 my-circuit/
@@ -21,12 +22,12 @@ my-circuit/
 │   └── circuit-spec-integration/
 ├── doc/                        # an ordinary zudo-doc site
 │   ├── src/content/docs/
-│   │   ├── project/            # brief, next-actions, how-we-work — authored
+│   │   ├── project/            # brief, next-actions, how-we-work: authored
 │   │   ├── architecture/       # authored
 │   │   ├── research/           # authored
 │   │   ├── decisions/          # authored
 │   │   ├── verification/       # authored
-│   │   └── components/         # generated — never hand-edited
+│   │   └── components/         # generated, never hand-edited
 │   └── zfb.config.ts
 ├── CLAUDE.md / AGENTS.md       # thin pointers to circuit/WORKFLOW.md
 ├── ZUDO_DEPS_PINS.md
@@ -34,16 +35,23 @@ my-circuit/
 ```
 
 Nothing under `boards/`, `symbols/`, `footprints/` or `manufacturing/` is generated, and no deploy
-configuration is written — CAD only appears once you enable it (`cad.enabled: true`), and there is
-no LED-specific content anywhere. See [Reference → The generated project](../reference/generated-project.mdx)
-for the exhaustive file list and every root script, and [Concepts → Ownership and upgrades](../concepts/ownership-and-upgrades.mdx)
-for which of these files are yours to edit, which are generated, and which come from the installed
-package.
+configuration is written. CAD only appears once you enable it with `cad.enabled: true`.
 
-## The six-item header nav
+Two pages have the details:
 
-The generated site's own documentation (not this one) ships six sections: **Project** (the brief,
-next actions, how-we-work), **Architecture**, **Research**, **Decisions**, **Verification**, and
-**Components** (the generated catalog and records, plus the raw agent resources under
-`/docs/claude/`). The first five are yours to write; the sixth is projected from evidence and
-regenerated on every `pnpm circuit:generate`.
+- [The generated project](../reference/generated-project.mdx) lists every file and every root script.
+- [Ownership and upgrades](../concepts/ownership-and-upgrades.mdx) says which files are yours to
+  edit, which are generated, and which come from the installed package.
+
+## The project's own site
+
+The generated site is not this one. Its header has six sections:
+
+| Section | Who writes it |
+| --- | --- |
+| **Project**: the brief, next actions and how-we-work | You |
+| **Architecture** | You |
+| **Research** | You |
+| **Decisions** | You |
+| **Verification** | You |
+| **Components**: the generated catalog and records, plus the raw agent resources under `/docs/claude/` | Regenerated from evidence on every `pnpm circuit:generate` |
