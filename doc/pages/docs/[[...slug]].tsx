@@ -73,6 +73,8 @@ export default async function DocsPage(
   const { routeCtx, chrome } = await loadPage(content);
   return chrome.renderDocPage(props, {
     locale: routeCtx.defaultLocale,
-    docHistoryContentDir: routeCtx.settings.docsDir,
+    // Only "View source" links use this. They need the path from the repository
+    // root, and this site lives in `doc/`.
+    docHistoryContentDir: `doc/${routeCtx.settings.docsDir}`,
   });
 }

@@ -1,14 +1,17 @@
 ---
 title: Publication schemas
-description: selection.json, assets.json, and the resolved-validator-config pointer.
+description: Look up the fields of selection.json, assets.json and the optional validation policy.
 sidebar_position: 5
 ---
+
+These are the JSON files that control what your project publishes and which extra checks it runs. For the
+rules behind them, read [Publication](../concepts/publication.mdx).
 
 ## `selection.json`
 
 `circuit/publication/selection.json`, schema version 1:
 
-```json
+```json title="circuit/publication/selection.json"
 {
   "schema_version": 1,
   "recordIds": ["rec-with-document", "rec-without-document"],
@@ -38,17 +41,17 @@ sidebar_position: 5
 | `expect.records` / `expect.sources` / `expect.integrationRules` / `expect.packages` | `number` | Reviewed counts, `0` allowed for every one |
 | `comment` | `string` (optional) | A human note about the selection |
 
-Every selected record must occur in exactly one of `documentSelections` or `documentExceptions`;
-the two lists are disjoint and together cover `recordIds`. A document selection's record and source
+Every selected record must occur in exactly one of `documentSelections` or `documentExceptions`.
+The two lists are disjoint and together cover `recordIds`. A document selection's record and source
 must be selected, and its source must be linkable. Every field above is required except the optional
-`documentExceptions` and `comment`; any other extra key is rejected. See
-[Concepts → Publication](../concepts/publication.mdx#the-selection-lock) for what each field gates.
+`documentExceptions` and `comment`. Any other extra key is rejected.
+[The selection lock](../concepts/publication.mdx#the-selection-lock) explains what each field gates.
 
 ## `assets.json`
 
 `circuit/publication/assets.json`, schema version 1:
 
-```json
+```json title="circuit/publication/assets.json"
 {
   "schema_version": 1,
   "assets": [
@@ -57,16 +60,17 @@ must be selected, and its source must be linkable. Every field above is required
 }
 ```
 
-Each entry: `path` (relative to `docs.publicRoot`), `reason` (a human-readable justification), and
-an optional `source_id`. See [Concepts → Publication](../concepts/publication.mdx#the-assets-allowlist).
+Each entry has a `path` (relative to `docs.publicRoot`), a `reason` (a human-readable justification), and
+an optional `source_id`. [The assets allowlist](../concepts/publication.mdx#the-assets-allowlist) lists the
+file types that need an entry.
 
 ## `validation.policy`
 
-A generic project configures no policy and runs none of these checks — `validation.policy` (see
-[Reference → `circuit.config.ts`](./config.mdx#validation)) is entirely opt-in, data-driven
-assertions a project layers on top of the generic contract. The file:
+A policy adds your project's own checks on top of the generic contract. It is opt-in. A generic project
+configures no policy and runs none of these checks. Point
+[`validation.policy`](./config.mdx#validation) at a file of this shape:
 
-```json
+```json title="Policy file"
 {
   "schema_version": 1,
   "checks": [{ "type": "<check type>", "...": "options" }]
@@ -75,7 +79,7 @@ assertions a project layers on top of the generic contract. The file:
 
 Every path inside a check is relative to the project root (`root` in `circuit.config.ts`) and is
 rejected if it escapes it. An unknown check `type`, a missing required option, or an unknown option
-is a `FAIL`. `checks` run in file order; there is no ordering requirement between check types.
+is a `FAIL`. `checks` run in file order. There is no ordering requirement between check types.
 
 ### `pin-locks`
 
@@ -84,8 +88,8 @@ against those locks.
 
 | Option | Notes |
 | --- | --- |
-| `locks` | Path to a file `{ schema_version, locks: [{ record_id, pin_map_id, canonical_sha256, evidence_fact_ids, trust_status, critical_pins, reviewer }] }`. Exactly one lock per pin map is required — exact record/pin-map parity. |
-| `assertions` | `[{ recordId, label?, trustStatus?, pin?: { name, symbolPin, footprintPad } }]`. `trustStatus` pins a lock's trust status; `pin` pins one named pin's symbol-pin-to-footprint-pad numbering. |
+| `locks` | Path to a file `{ schema_version, locks: [{ record_id, pin_map_id, canonical_sha256, evidence_fact_ids, trust_status, critical_pins, reviewer }] }`. Exactly one lock per pin map is required, with exact record/pin-map parity. |
+| `assertions` | `[{ recordId, label?, trustStatus?, pin?: { name, symbolPin, footprintPad } }]`. `trustStatus` pins a lock's trust status. `pin` pins one named pin's symbol-pin-to-footprint-pad numbering. |
 
 ### `critical-fact-review`
 
@@ -100,7 +104,7 @@ fact) for facts in named risk domains.
 | `reviewLogsRoot` | Directory every pass's `review_log` is resolved against (and must stay inside); each log is locked by `review_log_sha256`. |
 
 Every fact needs exactly one independent-pass reviewer distinct from the reviewer who authored the
-review itself; an unavailable source or an `UNSOURCED` fact can only be reviewed `OPEN` or
+review itself. An unavailable source or an `UNSOURCED` fact can only be reviewed `OPEN` or
 `UNSOURCED`, never `CONFIRMED`.
 
 ### `refresh-evidence`
@@ -113,8 +117,8 @@ Requires fresh, hash-checked re-downloads for at least one source per required a
 | `requiredAuthorityClasses` | Authority classes that must each have a refresh example. |
 | `retrievalProfile` | The only accepted `retrieval_profile` value. |
 
-Each entry's source must be `AVAILABLE`, and its URL/hash must still match the source record exactly
-— a refresh entry for a source whose evidence has since changed is stale and fails.
+Each entry's source must be `AVAILABLE`, and its URL/hash must still match the source record exactly.
+A refresh entry for a source whose evidence has since changed is stale and fails.
 
 ### `integration`
 
@@ -122,10 +126,10 @@ Constrains the cross-component integration rules (`evidence.integrationRules`).
 
 | Option | Notes |
 | --- | --- |
-| `exactDomains` | The rule domains, exactly — no more, no fewer. |
+| `exactDomains` | The exact set of rule domains, no more and no fewer. |
 | `allowedVerdicts` | The rule verdict whitelist. |
 | `requireChainRule` | Boolean; `true` requires at least one rule to carry an `evidence_chain`. |
-| `chainConstraints` | `{ <stage>: <status>, trailingOpen?: N }` — a required status per named chain stage, plus how many trailing stages must stay `OPEN` (downstream proof not yet closed out). |
+| `chainConstraints` | `{ <stage>: <status>, trailingOpen?: N }`: a required status per named chain stage, plus how many trailing stages must stay `OPEN` (downstream proof not yet closed out). |
 | `requiredFiles` | Optional; files that must exist, e.g. the integration skill's own artifacts. |
 
 ### `seeded-fixtures`
@@ -143,7 +147,7 @@ asserting it fails with the expected error.
 One policy can combine several check types. The paths, record IDs and domain names below are
 illustrative placeholders:
 
-```json
+```json title="Example policy file"
 {
   "schema_version": 1,
   "checks": [
@@ -156,10 +160,12 @@ illustrative placeholders:
 }
 ```
 
-## The resolved-validator-config pointer
+## The resolved validator config
+
+You need this only if you call the Python validator directly.
 
 The runtime resolves `circuit.config.ts` into an object before invoking the Python validator. That
-object contains absolute paths; `null` means a value is not configured, and any configured path that
+object contains absolute paths. `null` means a value is not configured, and any configured path that
 does not exist is an error. If you integrate the Python validator directly, the installed package
 includes `RESOLVED_CONFIG.md` beside `circuit_validate.py` with the full resolved shape and check
 order.

@@ -1,0 +1,92 @@
+---
+title: The seven workflows
+description: What you give an agent and what you get back in each of the workflows A to G.
+sidebar_position: 1
+---
+
+Every generated project ships one canonical agent workflow at `circuit/WORKFLOW.md`, with seven
+workflows named A to G. This page summarizes what each one needs and produces. The full steps live in
+that file.
+
+| Workflow | Use it to |
+| --- | --- |
+| [A](#workflow-a-start-a-circuit) | Start a circuit |
+| [B](#workflow-b-add-or-replace-an-exact-component) | Add or replace an exact component |
+| [C](#workflow-c-find-or-download-a-datasheet-or-source) | Find or download a datasheet or source |
+| [D](#workflow-d-obtain-symbol-footprint-and-3d-model) | Obtain symbol, footprint and 3D model |
+| [E](#workflow-e-verify-a-specification) | Verify a specification |
+| [F](#workflow-f-record-a-bench-result) | Record a bench result |
+| [G](#workflow-g-handle-a-source-or-design-change) | Handle a source or design change |
+
+## The shared entry
+
+Every workflow starts the same way:
+
+1. Read the brief and next actions.
+2. Read the relevant inventory and owner bundles.
+3. Run `pnpm circuit:check` **before** editing anything, so that existing gaps aren't confused with
+   new ones.
+4. Route by exact manufacturer, complete MPN, supplier order code and project role. A bare base name
+   or family name is never enough to resolve an identity.
+
+## Workflow A: Start a circuit
+
+- **Input:** an idea, constraints, sketches, or an existing design.
+- **Produces:** the project brief, a first architecture overview and a next-actions list, with
+  unknowns left as unknowns.
+
+Run this first on a new project. [The first task](../getting-started/first-task.mdx) walks through
+it.
+
+## Workflow B: Add or replace an exact component
+
+- **Input:** an exact part or link, its function, a proposed placement, or a requested substitution.
+- **Produces:** an owner evidence bundle, an inventory line, a pin map and, for a substitution, a
+  change-impact comparison.
+
+[The first task](../getting-started/first-task.mdx) walks through adding the first one.
+
+## Workflow C: Find or download a datasheet or source
+
+- **Input:** an exact component and the facts that need evidence.
+- **Produces:** a retained source record with its authority class, hash and locator. If acquisition
+  is blocked, it produces a `SOURCE UNAVAILABLE` entry instead of a fabricated one.
+
+## Workflow D: Obtain symbol, footprint and 3D model
+
+- **Input:** the exact orderable variant and its intended board or mechanical use.
+- **Produces:** a CAD asset receipt with a fidelity classification. See
+  [CAD fidelity](../concepts/cad-fidelity.mdx).
+
+This workflow runs only when `cad.enabled` is `true`. Otherwise the pin-asset check reports itself as
+skipped.
+
+## Workflow E: Verify a specification
+
+- **Input:** a claim, a component record, a design decision, or a changed source.
+- **Produces:** one of the [six verdicts](../concepts/evidence-contract.mdx#verdicts), recorded
+  against its exact locator and conditions.
+
+## Workflow F: Record a bench result
+
+- **Input:** actual measurements or a supplied test log.
+- **Produces:** a verification report scoped to one board revision, configuration and set of
+  conditions.
+
+A later successful measurement never overwrites an earlier failure.
+
+## Workflow G: Handle a source or design change
+
+- **Input:** an updated datasheet, a substitution, a footprint edit, a firmware change, or a
+  schematic or net change.
+- **Produces:** one small, reviewable diff. It contains the evidence change, the design-state update,
+  the regenerated pages and any revised decision, and names everything still pending with its reason.
+
+## Completion report
+
+Every workflow also ends the same way. The agent reports:
+
+- what was obtained or checked
+- the exact identity involved
+- what changed, including any `SCOPE:` or `SKIP:` lines the checks printed
+- what remains open, each item with its reason

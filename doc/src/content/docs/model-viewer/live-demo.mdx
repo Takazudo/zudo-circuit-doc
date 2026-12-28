@@ -1,0 +1,101 @@
+---
+title: Live demo
+description: Turn a synth module around, take it apart, cut it open and measure it, right on this page.
+sidebar_position: 1
+---
+
+This is a made-up synth module. Drag to rotate it, and click a scene above the view to rearrange it.
+
+<ModelStage src="/models/demo-module.stage.json" id="demo-module" title="Demo synth module" />
+
+The viewer works like the viewport of a modelling tool. The rest of this page lists everything you
+can do with it.
+
+## Move around
+
+- **Drag** to rotate.
+- **Click the view, then use the wheel** to zoom. Until you click, the wheel scrolls the page. On a
+  touch screen, a vertical swipe scrolls the page until you tap the view.
+- **Fit to view** frames everything that is visible.
+- **View** lists the camera directions, and switches between perspective and orthographic projection.
+- **The cube** in the corner turns with the model. Click one of its faces to look from that side.
+
+## Choose a scene
+
+The buttons above the view are scenes: arrangements that the author prepared. Click **Exploded** or
+**Cut open** in the demo. When you change the arrangement yourself, the scene button is no longer
+marked. **Reset** returns to the starting scene.
+
+## Find and inspect a part
+
+- **Click a part** to see its size, its layer and any facts the author added.
+- From there, **Zoom to part**, **Isolate** or **Hide** it.
+- **Find a part** in the Layers panel searches part names and labels. Try `U3` or `tune`.
+
+## Turn layers on and off
+
+**Layers** opens the panel. It starts open when the viewer is wide enough. Each layer has:
+
+- an eye that shows or hides it
+- **See-through**, which fades it so that you can look behind it
+- **Isolate**, which fades everything else
+- an arrow that lists its parts, when it has more than one
+
+The buttons at the bottom of the panel, such as **Silkscreen**, switch a category across every layer.
+**Show everything** undoes all of it.
+
+## Take it apart, cut it, measure it
+
+| Control | What it does |
+| --- | --- |
+| **Explode** | Pulls the layers apart. The button goes all the way, the slider stops anywhere |
+| **Section** | Cuts the model along X, Y or Z. Move the cut with the slider, or **Flip** it to keep the other half |
+| **Measure** | Click two points to read the distance and its X, Y and Z parts. The points snap to nearby corners |
+| **Dimensions** | Shows width, height and depth, of the selected part if there is one |
+| **Notes** | Shows the author's labels. The button appears only when the definition has notes |
+
+:::note
+**Measure** always reports the assembled distance, even while the model is exploded.
+:::
+
+## Change how it looks
+
+**Display** offers four styles (shaded, edges, technical and X-ray), a background, a grid and a ground
+shadow. **Match page** follows the light or dark theme of the page. A scene can set its own style and
+background, and they end with the scene. What you pick yourself stays.
+
+## Keep or share a view
+
+- **Copy link to this view** stores the whole view, camera included, in the page URL. Anyone who
+  opens the link sees what you see.
+- **Save image** downloads a PNG, with visible dimensions and notes.
+- **Full screen** gives the view the whole screen, and the wheel zooms without a click.
+
+## Use the keyboard
+
+Move focus to the view with <kbd>Tab</kbd>, or click it.
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Rotate |
+| <kbd>Shift</kbd> + arrow keys | Pan |
+| <kbd>+</kbd> and <kbd>-</kbd> | Zoom |
+| <kbd>F</kbd> | Fit everything |
+| <kbd>Shift</kbd> + <kbd>F</kbd> | Fit the selected part |
+| <kbd>1</kbd> to <kbd>7</kbd> | Iso, front, back, left, right, top, bottom |
+| <kbd>H</kbd> | Hide the selected part |
+| <kbd>I</kbd> | Isolate the selected part |
+| <kbd>Esc</kbd> | Stop measuring, then end isolation, then clear the selection |
+
+## Without JavaScript or WebGL
+
+The viewer needs both. Without them, the page keeps the viewer's title and says what is missing. When
+the page shows a model file directly, a link to that file remains too.
+
+If a download fails or the browser drops the 3D view to save memory, the viewer says so and offers
+**Try again**.
+
+## Next steps
+
+[Show a model](./show-a-model.mdx) puts your own file on a page.
+[Describe an assembly](./describe-an-assembly.mdx) builds a definition for this demo module.

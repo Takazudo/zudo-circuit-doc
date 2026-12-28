@@ -1,0 +1,55 @@
+---
+title: The viewer on component pages
+description: When a generated component record shows a 3D model, and how that small viewer differs from ModelStage.
+sidebar_position: 5
+---
+
+A generated component record can show the 3D model of its footprint package. That small viewer is
+`PackageModelViewer`, a separate component from [`<ModelStage>`](./show-a-model.mdx). You never write it
+yourself: `pnpm circuit:generate` adds it from the evidence.
+
+## When it appears
+
+The record's **Package model** card shows the viewer when:
+
+- CAD is enabled in [`circuit.config.ts`](../reference/config.mdx#cad), and
+- the record's footprint declares a 3D model, which must be a valid **WRL** file under
+  `cad.modelRoot`.
+
+`zudo-circuit-doc models` publishes the selected models under
+`doc/public/assets/component-previews/models/`. You don't list those files in `assets.json`. By
+default, one model may be up to 2 MiB and all of them together 8 MiB. Change that under
+[`cad.limits`](../reference/config.mdx#cad).
+
+When the footprint declares no model, the card says so instead:
+
+> No 3D model is declared by this footprint; geometry and physical fit remain unverified.
+
+A declared model that is missing or malformed fails the check. It never turns into this message.
+
+## What a reader can do
+
+- Drag to rotate, use the wheel to zoom, and use the arrow keys to pan.
+- Click the view, or press <kbd>Enter</kbd> or <kbd>Space</kbd> on it, to open it larger.
+- Follow **Open model file** to get the WRL file.
+
+Without JavaScript or WebGL, the package name and the file link remain.
+
+:::warning[A preview proves nothing about the part]
+Every viewer states that its geometry represents a shared footprint package and may not match the
+manufacturer's part. [CAD fidelity](../concepts/cad-fidelity.mdx) explains how a project records how
+well a model represents a part.
+:::
+
+## How it differs from ModelStage
+
+| | `PackageModelViewer` | `<ModelStage>` |
+| --- | --- | --- |
+| Where | Generated component records | Pages you write |
+| Who places it | `pnpm circuit:generate` | You |
+| Formats | WRL | GLB, STL and WRL |
+| Shows | One package model | One model or a whole assembly |
+| Controls | Rotate, zoom, enlarge | Layers, scenes, explode, section, measure and more |
+| Publication | Follows the record's selection | Each file is listed in `assets.json` |
+
+To show a package model with the full set of controls, put `<ModelStage>` on a page you write.

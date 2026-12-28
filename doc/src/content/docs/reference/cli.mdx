@@ -1,23 +1,24 @@
 ---
 title: CLI
-description: Every zudo-circuit-doc command, flag and exit code, taken from the real --help output.
+description: Look up every zudo-circuit-doc command, flag and exit code.
 sidebar_position: 2
 ---
 
-`zudo-circuit-doc <command> [options] [--config <path>]` is the runtime CLI a generated project
-depends on. It's invoked directly (`pnpm exec zudo-circuit-doc <command>`) or through the root
-scripts the initializer writes (`pnpm circuit:check`, `pnpm build`, …) — see
-[The generated project](./generated-project.mdx#root-scripts) for that mapping. This page covers
-that runtime CLI only; for the separate `create-zudo-circuit-doc` initializer CLI's flags (including
-`--runtime-spec`, used to point a fresh scaffold at an unpublished tarball) see
-[Create CLI](./create-cli.mdx).
+`zudo-circuit-doc` is the runtime CLI that a generated project depends on. You usually run it through the
+project's [root scripts](./generated-project.mdx#root-scripts), such as `pnpm circuit:check` and
+`pnpm build`. To call a command directly, run it from the project root:
+
+```sh
+pnpm exec zudo-circuit-doc <command>
+```
+
+For the initializer's flags, see [Create CLI](./create-cli.mdx).
 
 Every command accepts a global `--config <path>` (default `./circuit.config.ts`) and `--help`.
 `zudo-circuit-doc --version` prints the package version.
 
-```
-$ zudo-circuit-doc --help
-zudo-circuit-doc 0.1.0 — component-evidence documentation for circuit projects
+```text title="zudo-circuit-doc --help"
+zudo-circuit-doc <version> — component-evidence documentation for circuit projects
 
 Usage: zudo-circuit-doc <command> [options] [--config <path>]
 
@@ -42,13 +43,15 @@ Exit codes: 0 pass, 1 check failed, 2 usage/config error, 4 not run (optional to
 Run `zudo-circuit-doc <command> --help` for a command's options and exit codes.
 ```
 
-Every exit code means the same thing across every command: `0` pass, `1` check failed, `2`
-usage/config error, `4` not run because an optional tool is missing. Exit `4` is never "passed" —
-see [Capability & tool matrix](./capability-matrix.mdx) for which commands can return it.
+:::warning[Exit `4` is never "passed"]
+Every exit code means the same thing across every command: `0` pass, `1` check failed, `2` usage/config
+error, `4` not run because an optional tool is missing. The
+[capability matrix](./capability-matrix.mdx) shows which commands can return `4`.
+:::
 
 ## `generate`
 
-```
+```text
 Usage: zudo-circuit-doc generate [--watch] [--config <path>]
 
 validate the evidence and write the generated component pages and preflight report
@@ -68,7 +71,7 @@ with zero bytes changed rather than a half-written tree.
 
 ## `check`
 
-```
+```text
 Usage: zudo-circuit-doc check [--config <path>]
 
 read-only: validator, generated-page drift, preflight, models and footprints
@@ -85,13 +88,13 @@ rather than re-invoking Python per step. Exits `1` if any step failed, else `2` 
 config problem, else `4` if a step couldn't run, else `0`. On failure it prints a hint naming the
 project's own aggregate script, not the CLI's own `check` step:
 
-```
+```text
 check failed (exit 1); fix the steps marked FAIL, then run `pnpm check`
 ```
 
 ## `validate`
 
-```
+```text
 Usage: zudo-circuit-doc validate [--online] [--refresh-source <id>…] [--json] [--config <path>]
 
 run the canonical evidence validator (offline unless asked)
@@ -107,12 +110,12 @@ Exit codes:
   2  usage or config error
 ```
 
-Offline by default — the documentation build never goes online. `--online` and `--refresh-source`
+Offline by default. The documentation build never goes online. `--online` and `--refresh-source`
 are explicit agent operations, never triggered implicitly by `check` or `build`.
 
 ## `models`
 
-```
+```text
 Usage: zudo-circuit-doc models [--check] [--config <path>]
 
 publish (or --check) the selected 3D model previews
@@ -128,7 +131,7 @@ Exit codes:
 
 ## `footprints`
 
-```
+```text
 Usage: zudo-circuit-doc footprints generate|check [--pull] [--config <path>]
 
 generate (Docker + KiCad) or check the footprint preview SVGs
@@ -147,11 +150,11 @@ Exit codes:
 ```
 
 `check` never touches Docker, and a project with zero selected packages never touches Docker for
-`generate` either — the zero-package path is a pure no-op, not a "Docker missing" failure.
+`generate` either. The zero-package path is a pure no-op, not a "Docker missing" failure.
 
 ## `scan`
 
-```
+```text
 Usage: zudo-circuit-doc scan [--agent-skill <dir>] [--config <path>]
 
 scan the built site for published evidence that should have been withheld
@@ -166,11 +169,11 @@ Exit codes:
 ```
 
 Runs against a built site (`docs.dist`) and includes the public-scope check described in
-[Concepts → Publication](../concepts/publication.mdx#the-assets-allowlist).
+[the assets allowlist](../concepts/publication.mdx#the-assets-allowlist).
 
 ## `check-built`
 
-```
+```text
 Usage: zudo-circuit-doc check-built [--config <path>]
 
 check the built site's component pages, previews and models against the selection
@@ -183,7 +186,7 @@ Exit codes:
 
 ## `check-browser`
 
-```
+```text
 Usage: zudo-circuit-doc check-browser [--dist <dir>] [--representatives <json>] [--chrome <bin>] [--shell-assertions] [--search-assertions] [--config <path>]
 
 browser smoke of the built site in system Chrome (islands, viewers, no-JS fallback)
@@ -199,34 +202,34 @@ Exit codes:
   0  every browser check passed
   1  a browser check failed
   2  usage/config error
-  4  not run: Chrome not found (set CHROME_BIN), or records are published but none qualifies for a
-     default smoke (set browserSmoke.representatives)
+  4  not run: Chrome not found (set CHROME_BIN), or records are published but none qualifies for a default smoke (set browserSmoke.representatives)
 ```
 
-Drives system Chrome over the Chrome DevTools Protocol — no Playwright or other browser-automation
-dependency anywhere in the package. Representatives with declared-zero availability print `SKIP`
+Drives system Chrome over the Chrome DevTools Protocol. The package has no Playwright or other
+browser-automation dependency. Representatives with declared-zero availability print `SKIP`
 lines and still exit `0`.
 
 ### Representative resolution and exit `4`
 
-`--representatives <json>` (a file shaped like [`browserSmoke`](./config.mdx#browsersmoke)) wins if
-given; otherwise `browserSmoke.representatives` from `circuit.config.ts` is used unchanged, even an
-explicit `[]`; otherwise representatives are **derived** from the built preflight report — see
-[Config → `browserSmoke`](./config.mdx#browsersmoke) for the exact derivation rule. The Chrome check
-always runs first, so a missing Chrome is reported before the config is even inspected for
-representatives.
+The command picks its pages from the first of these that exists:
 
-The Chrome-found path then has three outcomes:
+1. `--representatives <json>`, a file shaped like [`browserSmoke`](./config.mdx#browsersmoke).
+2. `browserSmoke.representatives` from `circuit.config.ts`, used unchanged, even an explicit `[]`.
+3. Representatives **derived** from the built preflight report, by the
+   [`browserSmoke` derivation rule](./config.mdx#browsersmoke).
+
+The Chrome check always runs first, so a missing Chrome is reported before the config is even inspected
+for representatives. With Chrome found, there are three outcomes:
 
 - **Zero published records** ("declared-zero project"): nothing to smoke, exits `0`.
 - **Derived successfully**: stdout prints which pages were picked before the smoke itself runs:
-  ```
+  ```text
   INFO: using derived representatives: /docs/components/records/al8860mp-13/ (AL8860MP-13), /docs/components/records/c22807/ (C22807)
   ```
 - **Records are published, but none qualifies** (no component-references section with a reviewed
   document/source record and footprint, with a valid WRL if declared): exits `4` with
 
-  ```
+  ```text
   not run: 2 record(s) are published but none qualifies for a default browser smoke (a
   component-references section with a reviewed document/source record and footprint, with a valid WRL if declared); set
   browserSmoke.representatives in circuit.config.ts
@@ -236,7 +239,7 @@ The Chrome-found path then has three outcomes:
 
 ## `doctor`
 
-```
+```text
 Usage: zudo-circuit-doc doctor [--config <path>]
 
 report required and optional tools, config validity and required files
@@ -247,12 +250,12 @@ Exit codes:
   2  usage error
 ```
 
-See [Getting Started → The first run](../getting-started/first-run.mdx) for sample output, and
-[Capability & tool matrix](./capability-matrix.mdx) for what each row gates.
+See [The first run](../getting-started/first-run.mdx) for sample output, and the
+[capability matrix](./capability-matrix.mdx) for what each row gates.
 
 ## `new-component`
 
-```
+```text
 Usage: zudo-circuit-doc new-component <suffix> [--dry-run] [--config <path>]
 
 start a component evidence bundle from the packaged template
@@ -268,6 +271,6 @@ Exit codes:
   2  usage/config error, invalid suffix, or the directory already exists
 ```
 
-Copies the package's own template — never a copy of some other component's bundle — so every new
-owner bundle starts from the same deliberately-placeholdered baseline. The validator fails on any
+Copies the package's own template, never some other component's bundle, so every new owner bundle starts
+from the same baseline of deliberate placeholders. The validator fails on any
 placeholder value left behind, by design.
