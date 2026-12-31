@@ -114,16 +114,20 @@ keep source digests in the external JSON. An inline hash can trigger the evidenc
 ([#214](https://github.com/Takazudo/zudo-circuit-doc/issues/214)). Keep private inputs out of the site.
 Serve hashed sources over HTTPS or localhost.
 
-Only the chosen model loads. Switching cancels pending work and removes the previous view. If a
-load fails, retry it or choose another model. Use Tab and Enter or Space to change choices.
+Give each choice a distinct ID, label and source. Only the chosen model loads. Switching
+cancels pending work and removes the previous view. If a load fails, retry it or choose another
+model. Use Tab and Enter or Space to change choices.
+
 Export both models in a common frame. The viewer preserves camera target, angles, height and
 projection without aligning bounds. It opens the matching scene ID or the new model's start scene.
-Selection, visibility and travel start from that scene. Use **Fit** if the new model is outside
-the view.
+Selection, visibility and travel start from that scene. The viewer keeps partial close-ups.
+If the new model's entire visible bounding box lies outside any one camera plane, switching
+automatically fits it at the same angle and projection. Use **Fit** to return to the full view
+after zooming or panning.
 
 **Copy link** adds `variant-lift` for the choice and `stage-lift` for the camera and state, including
-travel. Other viewers use their own IDs. Without a choice the first model opens. An unknown choice
-asks the reader to select one.
+the scene ID and travel distance. Other viewers use their own IDs. Without a choice the first
+model opens. An unknown choice asks the reader to select one.
 
 ## Supported files
 

@@ -208,12 +208,18 @@ export function validateVariants({ variants, src, definition }: {
   if (src !== undefined || definition !== undefined) throw new StageDefinitionError("variants", "cannot be combined with src or definition");
   if (list(variants, "variants").length < 2) throw new StageDefinitionError("variants", "needs at least two choices");
   const taken = new Set<string>();
+  const labels = new Set<string>();
+  const sources = new Set<string>();
   for (const [index, entry] of variants.entries()) {
     const path = `variants[${index}]`;
     const item = record(entry, path);
     identifier(item.id, path + ".id", taken);
-    text(item.label, path + ".label");
-    const url = text(item.src, path + ".src");
+    const label = text(item.label, path + ".label").trim();
+    if (labels.has(label)) throw new StageDefinitionError(path + ".label", "is used twice");
+    labels.add(label);
+    const url = text(item.src, path + ".src").trim();
+    if (sources.has(url)) throw new StageDefinitionError(path + ".src", "is used twice");
+    sources.add(url);
     safeUrl(url, path + ".src");
     if (!URL.canParse(url, "https://example.org/")) throw new StageDefinitionError(path + ".src", "is not a URL");
   }

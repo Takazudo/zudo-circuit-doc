@@ -163,7 +163,7 @@ export class StageController {
       if (state !== wanted) stage.setState(state);
       this.stage = stage;
       const pose = transfer?.pose ?? restored?.camera;
-      if (pose !== undefined) stage.setCamera(pose);
+      if (pose !== undefined) stage.setCamera(pose, { fitIfOutside: isFirst && transfer !== null });
       this.transfer = null;
       this.start = start;
       this.look ??= start.look;
@@ -174,7 +174,7 @@ export class StageController {
       batch(() => {
         this.definition.value = definition;
         this.state.value = state;
-        if (isFirst) this.scene.value = restored === null ? matching?.id ?? start.scene : restored.state.travel?.scene ?? null;
+        if (isFirst) this.scene.value = restored === null ? matching?.id ?? start.scene : restored.scene ?? null;
         this.layers.value = stage.layers.filter((layer) => used.has(layer.id));
         this.parts.value = stage.parts;
         this.phase.value = "ready";
@@ -308,7 +308,7 @@ export class StageController {
     const definition = this.definition.value;
     if (this.stage === null || definition === null) return;
     const attempt = this.attempt;
-    const encoded = encodeURIComponent(encodeState(this.state.value, definition, this.stage.camera()))
+    const encoded = encodeURIComponent(encodeState(this.state.value, definition, this.stage.camera(), this.scene.value))
       .replace(/%(?:3A|3B|2C)/gu, decodeURIComponent);
     const url = new URL(location.href);
     url.searchParams.delete(this.linkKey);

@@ -3,8 +3,10 @@ import {
   Color,
   DirectionalLight,
   EdgesGeometry,
+  Frustum,
   Group,
   LineSegments,
+  Matrix4,
   MathUtils,
   NeutralToneMapping,
   OrthographicCamera,
@@ -86,7 +88,8 @@ export type Stage = {
   readonly pan: (x: number, y: number) => void;
   readonly zoom: (factor: number) => void;
   readonly camera: () => CameraPose;
-  readonly setCamera: (pose: CameraPose) => void;
+  /** A variant switch can opt into Fit when its entire visible box misses the view. */
+  readonly setCamera: (pose: CameraPose, options?: { readonly fitIfOutside: boolean }) => void;
   /** While off, the wheel and vertical swipes scroll the page. */
   readonly setWheelZoom: (enabled: boolean) => void;
   readonly setMeasuring: (enabled: boolean) => void;
@@ -124,12 +127,20 @@ export async function createStage(host: HTMLElement, options: StageOptions): Pro
 
   const progress = definition.sources.map(() => ({ loaded: 0, total: 0 }));
   const owned = new Set<{ dispose(): void }>();
+  // Late parsers and earlier sources may share geometry, materials or textures.
+  // Keep identity local to this attempt, even after cleanup clears the strong set.
+  const released = new WeakSet<object>();
+  function release(resource: { dispose(): void }): void {
+    if (released.has(resource)) return;
+    released.add(resource);
+    resource.dispose();
+  }
   const abort = () => cleanup();
   options.signal?.addEventListener("abort", abort, { once: true });
   const cleanup = () => {
     options.signal?.removeEventListener("abort", abort);
     lifetime.abort(options.signal?.reason);
-    for (const resource of owned) resource.dispose();
+    for (const resource of owned) release(resource);
     owned.clear();
   };
   let sources: readonly Object3D[];
@@ -143,7 +154,7 @@ export async function createStage(host: HTMLElement, options: StageOptions): Pro
           loaded: progress.reduce((sum, entry) => sum + entry.loaded, 0),
           total: progress.some((entry) => entry.total === 0) ? 0 : progress.reduce((sum, entry) => sum + entry.total, 0),
         });
-      });
+      }, release);
       for (const resource of sourceResources(object)) owned.add(resource);
       if (lifetime.signal.aborted) cleanup();
       return object;
@@ -788,6 +799,7 @@ function assemble({ host, options, lifetime, sources, renderer, labels, owned, c
     if (!disposed) options.onContextLost?.();
   }, { signal: lifetime.signal });
   controls.addEventListener("start", () => {
+    preserveCamera = true;
     flight = null;
     hover(null);
     options.onInteract?.();
@@ -817,7 +829,7 @@ function assemble({ host, options, lifetime, sources, renderer, labels, owned, c
     layoutKey = key;
     if (state.dimensions && !preserveCamera && (changed || force)) {
       fly(fitted(flight?.to ?? readPose(), fittedPart));
-    } else if (changed) preserveCamera = false;
+    }
     invalidate();
   }
   const observer = new ResizeObserver(() => {
@@ -875,23 +887,35 @@ function assemble({ host, options, lifetime, sources, renderer, labels, owned, c
     },
     fit: (part) => fly(fitted(flight?.to ?? readPose(), part)),
     orbit(azimuth, elevation) {
+      preserveCamera = true;
       const pose = flight?.to ?? readPose();
       fly({ ...pose, azimuth: pose.azimuth + azimuth, elevation: clamp(pose.elevation + elevation, -1.57, 1.57) });
     },
     pan(x, y) {
+      preserveCamera = true;
       const pose = flight?.to ?? readPose();
       const move = new Vector3(x, y, 0).applyQuaternion(camera.quaternion).multiplyScalar(pose.height);
       fly({ ...pose, target: new Vector3(...pose.target).add(move).toArray() });
     },
     zoom(factor) {
+      preserveCamera = true;
       const pose = flight?.to ?? readPose();
       fly({ ...pose, height: clamp(pose.height * factor, span * 0.004, span * 12) });
     },
     camera: () => flight?.to ?? readPose(),
-    setCamera(pose) {
+    setCamera(pose, settings) {
       flight = null;
       preserveCamera = true;
       writePose(pose);
+      if (settings?.fitIfOutside) {
+        // Keep even partial framing. Fit only if one camera plane excludes
+        // the entire visible box. Never translate or rescale the model.
+        fitClipping();
+        const projection = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        if (!new Frustum().setFromProjectionMatrix(projection).intersectsBox(visibleBounds())) {
+          writePose(fitted(pose));
+        }
+      }
       invalidate();
     },
     setWheelZoom(enabled) {

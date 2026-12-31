@@ -102,3 +102,16 @@ it("resets travel on scene changes and drops only malformed travel in shared vie
     assert.deepEqual(decodeState("explode:0.5;travel:" + bad + ";selected:U1", withTravel).state, { ...start, explode: 0.5, selected: "U1" });
   }
 });
+
+it("shares a stationary scene separately from travel and ignores removed scenes", () => {
+  const slide = { id: "slide", label: "Slide", travel: { label: "Move", layer: "case", offset: [0, 32, 0] } } as const;
+  const size = { id: "size", label: "Dimensions", dimensions: true };
+  const study = { ...definition, scenes: [slide, size] };
+  const state = applyScene(start, study, size);
+  const link = encodeState(state, study, undefined, size.id);
+  assert.deepEqual(decodeState(link, study), { state, scene: size.id });
+  assert.deepEqual(decodeState(link + ";travel:slide,16", study), { state, scene: size.id });
+  assert.deepEqual(decodeState(link, { ...study, scenes: [slide] }), { state });
+  assert.deepEqual(decodeState("dimensions:1", study), { state });
+  assert.equal(decodeState("travel:slide,16", study).scene, "slide");
+});

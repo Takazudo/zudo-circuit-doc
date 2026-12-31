@@ -2,7 +2,7 @@
 // consumer gets through zudo-circuit-doc, and the standalone files on a page
 // with no build step. Uses check-browser's own CDP client, already built by the
 // caller, so nothing new is installed.
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -65,29 +65,41 @@ async function checkComparison(page, selector) {
     window.range = () => viewer.querySelector(".zcd-stage__travel input");
     window.move = mm => { range().value = String(mm); range().dispatchEvent(new Event("input", { bubbles: true })); };
     window.before = viewer.querySelector("canvas").getContext("webgl2");
-    move(16);
+    // Read the actual model pixels on the same frame as each change. The small
+    // brass datum is common to both variants. Only B has a large brass flag.
+    window.sampleLift = mm => new Promise(resolve => requestAnimationFrame(() => {
+      move(mm);
+      requestAnimationFrame(() => {
+        const gl = viewer.querySelector("canvas").getContext("webgl2");
+        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        const pixels = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let gold = 0;
+        const tealRows = [];
+        for (let i = 0; i < pixels.length; i += 4) {
+          const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+          if (r > 170 && r > g + 10 && g > 110 && g > b + 50) gold++;
+          if (g > r + 35 && b > r + 25) tealRows.push(Math.floor(i / (4 * w)));
+        }
+        // The tray occupies most teal pixels. WebGL rows increase upwards.
+        resolve({ gold, teal: tealRows.length, row: tealRows[Math.floor(tealRows.length / 2)], h });
+      });
+    }));
   })()`);
+  const a = await page.evaluate(`sampleLift(16)`);
   await page.waitFor(`range()?.getAttribute("aria-valuetext") === "16 mm"`);
   await page.evaluate(`choice("B"); choice("A"); choice("B")`);
   await page.waitFor(`viewer.dataset.stagePhase === "ready" && viewer.querySelector('.zcd-stage__choices [aria-pressed="true"]')?.textContent === "B"`);
   assert(await page.evaluate(`before.isContextLost() && viewer.querySelectorAll("canvas").length === 1 && range().value === "0"`), "stale context or travel");
-  const drawn = await page.evaluate(`(async () => {
-    const gl = viewer.querySelector("canvas").getContext("webgl2");
-    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    const pixels = new Uint8Array(w * h * 4);
-    move(32);
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
-      move(16);
-      requestAnimationFrame(() => {
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-        resolve();
-      });
-    })));
-    let teal = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (pixels[i+1] > pixels[i] + 35 && pixels[i+2] > pixels[i] + 25) teal++;
-    return teal;
-  })()`);
-  assert(drawn > 50, "no teal pixels from the lift");
+  const middle = await page.evaluate(`sampleLift(16)`);
+  const high = await page.evaluate(`sampleLift(32)`);
+  const low = await page.evaluate(`sampleLift(0)`);
+  const stats = JSON.stringify({ a, low, middle, high });
+  console.log("ModelStage comparison pixels", stats);
+  assert([a, low, middle, high].every(({ teal }) => teal > 50), "no teal pixels from the lift");
+  assert(middle.gold > Math.max(3 * a.gold, 20), "B-only brass flag missing " + stats);
+  assert(high.row > middle.row + high.h * 0.02 && middle.row > low.row + high.h * 0.02,
+    "the teal tray did not rise twice " + stats);
   await page.evaluate(`viewer.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`);
   await page.waitFor(`viewer.dataset.stagePhase === "error" && !viewer.querySelector("canvas")`);
   await page.evaluate(`viewer.querySelector(".zcd-stage__start").click()`);
@@ -112,11 +124,83 @@ export async function checkHydratedStage({ root, chromeBin, distDir, pathname })
   });
 }
 
+/** Navigate through the real link on a fresh page, including a stationary scene.
+ * Only the disposable standalone site has a third, deliberately distant variant. */
+async function checkSharedScene(page) {
+  const mount = async () => {
+    await page.waitFor("window.mountModelStage");
+    await page.evaluate(`(() => {
+      window.study = mountModelStage(document.querySelector("#first"), {
+        id: "study", lang: "en", variants: ["a", "b", "distant"].map(id => ({
+          id, label: id.toUpperCase(), src: "models/stage-study/" + id + ".stage.json"
+        }))
+      });
+      window.find = selector => document.querySelector("#study " + selector);
+      window.key = (key, shiftKey = false) => find(".zcd-stage__viewport").dispatchEvent(
+        new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+      window.choose = name => [...document.querySelectorAll("#study button")].find(b => b.textContent === name).click();
+      // Capture the viewer's clipboard output without overwriting the user's clipboard.
+      navigator.clipboard.writeText = async value => { window.copied = value; };
+      window.link = () => { find('button[title="Copy link to this view"]').click(); return copied; };
+      window.settled = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+    })()`);
+    await page.waitFor(`document.querySelector("#study")?.dataset.stagePhase === "ready"`);
+  };
+  const switchTo = async (name) => {
+    await page.evaluate(`choose("${name}")`);
+    await page.waitFor(`document.querySelector("#study").dataset.stagePhase === "ready" &&
+      find('.zcd-stage__choices [aria-pressed="true"]')?.textContent === "${name}"`);
+  };
+  const pose = async () => {
+    const url = new URL(await page.evaluate("link()"));
+    return url.searchParams.get("stage-study").match(/camera:([^;]+)/)[1].split(",").map(Number);
+  };
+  const same = (a, b) => a.every((value, i) => Math.abs(value - b[i]) < 1e-6);
+  const dimensions = () => page.evaluate(`find('.zcd-stage__scenes [aria-pressed="true"]')?.textContent === "Dimensions" &&
+    !find(".zcd-stage__travel") && find('[data-kind=dimension]') !== null`);
+
+  await mount();
+  await page.evaluate(`choose("Dimensions"); settled()`);
+  const fitted = await pose();
+  await page.evaluate(`key("+"); key("ArrowRight", true)`);
+  const manual = await pose();
+  assert(Math.abs(manual[5] - fitted[5] * 0.8) < 1e-6 && manual[0] !== fitted[0], "zoom or pan failed");
+  await page.evaluate(`document.fonts.dispatchEvent(new Event("loadingdone")); settled()`);
+  assert(same(manual, await pose()), "font completion reset the camera");
+  await page.evaluate(`find(".zcd-stage__header button").click(); settled()`);
+  assert(same(manual, await pose()), "panel inset reset the camera");
+  await switchTo("B");
+  assert(same(manual, await pose()), "compatible B lost manual framing");
+  const shared = await page.evaluate("link()");
+  assert(await dimensions(), "B lost Dimensions before sharing");
+  assert(await page.evaluate("__problems.length === 0"), "unexpected errors before reload");
+  await page.open(shared);
+  await mount();
+  assert(await page.evaluate(`find('.zcd-stage__choices [aria-pressed="true"]')?.textContent === "B"`), "reload lost B");
+  assert(await dimensions() && same(manual, await pose()), "reload lost the scene or pose");
+  await switchTo("A");
+  assert(await dimensions() && same(manual, await pose()), "A lost the shared scene or pose");
+  await page.evaluate('key("f")');
+  const refit = await pose();
+  assert(Math.abs(refit[0]) < 1e-6 && !same(manual, refit), "explicit Fit ignored");
+  await switchTo("DISTANT");
+  const distant = await pose();
+  assert(Math.abs(distant[0] - 10000) < 1e-6 && same(refit.slice(3, 5), distant.slice(3, 5)),
+    "out-of-frame variant did not fit at the same angle: " + JSON.stringify(distant));
+  console.log("ModelStage camera checks", JSON.stringify({ fitted, manual, refit, distant }));
+  assert(await page.evaluate("__problems.length === 0"), "unexpected errors on restored page");
+  await page.evaluate("study.dispose()");
+}
+
 /** Plain HTML beside a copy of the packed `standalone/` folder, and nothing else. */
 export async function checkStandalone({ root, chromeBin, standaloneDir, siteDir }) {
   // Deliberately nested: the engine chunk must load relative to the module.
   await cp(standaloneDir, path.join(siteDir, "vendor", "viewer"), { recursive: true });
   await copyDemoModel(root, path.join(siteDir, "models"));
+  const study = path.join(siteDir, "models", "stage-study");
+  const distant = JSON.parse(await readFile(path.join(study, "b.stage.json"), "utf8"));
+  distant.sources[0].position = [10000, 0, 0];
+  await writeFile(path.join(study, "distant.stage.json"), JSON.stringify(distant));
   await writeFile(
     path.join(siteDir, "index.html"),
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Viewer</title><link rel="icon" href="data:,">
@@ -165,5 +249,6 @@ export async function checkStandalone({ root, chromeBin, standaloneDir, siteDir 
     })()`);
     const end = await page.evaluate(`({ canvases: document.querySelectorAll("canvas").length, stages: document.querySelectorAll(".zcd-stage").length, problems: window.__problems })`);
     assert(JSON.stringify(end) === JSON.stringify({ canvases: 0, stages: 0, problems: [] }), `unexpected state after disposing everything: ${JSON.stringify(end)}`);
+    await checkSharedScene(page);
   });
 }

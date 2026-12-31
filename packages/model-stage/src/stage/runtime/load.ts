@@ -47,6 +47,7 @@ export async function loadSource(
   signal: AbortSignal,
   objects: StageObjects,
   onProgress: (progress: LoadProgress) => void,
+  disposeLate: (resource: { dispose(): void }) => void = (resource) => resource.dispose(),
 ): Promise<Group> {
   signal.throwIfAborted();
   const provided = Object.hasOwn(objects, source.id) ? objects[source.id] : undefined;
@@ -60,7 +61,7 @@ export async function loadSource(
     object = await parse(bytes, source, index);
   }
   if (signal.aborted) {
-    for (const resource of sourceResources(object)) resource.dispose();
+    for (const resource of sourceResources(object)) disposeLate(resource);
     signal.throwIfAborted();
   }
 

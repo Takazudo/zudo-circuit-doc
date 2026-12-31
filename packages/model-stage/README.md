@@ -62,7 +62,7 @@ recognise each other's objects. In TypeScript, add the matching `@types/three` a
 ## Compare models and move a layer
 
 These features require the unreleased build. Existing version 1 definitions continue to work.
-Use `variants` in place of `src` or `definition` for two or more choices with unique IDs.
+Use `variants` in place of `src` or `definition` for two or more choices with unique IDs, labels and sources.
 
 ```js
 mountModelStage(element, {
@@ -74,7 +74,10 @@ mountModelStage(element, {
 });
 ```
 
-The viewer preserves framing across a common coordinate system and fetches only the active choice.
+The viewer fetches only the active choice. It preserves framing across a common coordinate system,
+including a close-up showing only part of the model. If a camera plane excludes the entire visible
+bounding box, switching fits the new model at the same angle and projection. Links include the
+active scene ID even when the scene has no travel control.
 A scene can include `travel: { label: "Lift", layer: "tray", offset: [0, 32, 0] }` for independent
 movement in stage millimetres (+Y up, +Z front). Use HTTPS or localhost for SHA-256 checks.
 

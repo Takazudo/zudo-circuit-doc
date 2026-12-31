@@ -31,5 +31,7 @@ it("keeps comparison choices inert until activation and rejects ambiguous inputs
   for (const variants of [[a], [a, a], [a, { ...b, id: "x.y" }], [a, { ...b, label: "" }], [a, { ...b, src: "java\tscript:foo" }]]) {
     assert.throws(() => render({ variants }), /variants/u);
   }
+  assert.throws(() => render({ variants: [a, { ...b, label: a.label }] }), /variants\[1\]\.label/u);
+  assert.throws(() => render({ variants: [a, { ...b, src: a.src }] }), /variants\[1\]\.src/u);
   assert.throws(() => render({ variants: [a, b], src: "x.glb" }), /variants/u);
 });
