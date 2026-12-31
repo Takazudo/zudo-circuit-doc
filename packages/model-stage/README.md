@@ -61,7 +61,7 @@ recognise each other's objects. In TypeScript, add the matching `@types/three` a
 
 ## Compare models and move a layer
 
-These features require the unreleased build. Existing version 1 definitions continue to work.
+These features require ModelStage 0.2.1 or later. Existing version 1 definitions continue to work.
 Use `variants` in place of `src` or `definition` for two or more choices with unique IDs, labels and sources.
 
 ```js

@@ -64,7 +64,7 @@ Set `src` or `definition`, or use `variants` on its own.
 | --- | --- | --- |
 | `src` | none | A model file, or a stage definition ending in `.json` |
 | `definition` | none | A [stage definition](./stage-definition.mdx) written in the page. It wins over `src` |
-| `variants` | none | [Two or more choices](#compare-variants), each with `id`, `label` and `src` (unreleased) |
+| `variants` | none | [Two or more choices](#compare-variants), each with `id`, `label` and `src` (ModelStage 0.2.1 or later) |
 | `title` | the definition's | Shown above the view |
 | `id` | `model-stage` | Names the view in shared links, and must be unique on the page |
 | `height` | `36rem` | Any CSS length. The view is never shorter than `16rem` or taller than 78% of the window |
@@ -93,8 +93,8 @@ and nothing downloads before they press it.
 
 ## Compare variants
 
-The comparison and travel controls require an unreleased ModelStage build. The published 0.2.0
-viewer lacks them. Existing single-model pages and version 1 files need no changes. To migrate,
+The comparison and travel controls require ModelStage 0.2.1 or later.
+Existing single-model pages and version 1 files need no changes. To migrate,
 replace the single source with two or more choices, each with a unique
 [ID](./stage-definition.mdx#ids), a nonempty label and a model or JSON URL.
 

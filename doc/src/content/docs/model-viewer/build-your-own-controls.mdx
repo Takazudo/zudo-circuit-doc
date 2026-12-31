@@ -83,7 +83,7 @@ for a URL and back.
 | `objects` | Pass three.js objects that you built. See [generated geometry](#show-generated-geometry) |
 | `signal` | Cancel loading, or remove the stage, with an `AbortSignal` |
 | `reducedMotion` | Turn off animated moves |
-| `dimensionInsets` | Return `{ top, right, bottom }` in CSS pixels for controls around a dimension fit (unreleased) |
+| `dimensionInsets` | Return `{ top, right, bottom }` in CSS pixels for controls around a dimension fit (ModelStage 0.2.1 or later) |
 | `inset` | Return the width in pixels that your own panel covers on the left |
 | `onProgress` | Show download progress, as `loaded` and `total` bytes. `total` is `0` while unknown |
 | `onPick` | React to a click on a part, or on empty space (`null`) |
@@ -112,7 +112,7 @@ The stage that it resolves to has these members:
 
 ## Move a group or switch models
 
-With the unreleased engine, apply a travel scene before setting the distance. For the lift study
+With ModelStage 0.2.1 or later, apply a travel scene before setting the distance. For the lift study
 the following moves the tray halfway up.
 
 ```ts
