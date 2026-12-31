@@ -148,7 +148,7 @@ export function encodeState(state: StageState, definition: StageDefinition, came
 export function decodeState(encoded: string, definition: StageDefinition): { readonly state: StageState; readonly camera?: CameraPose; readonly scene?: string } {
   const next: { -readonly [K in keyof StageState]: StageState[K] } = { ...initialState(definition) };
   let camera: CameraPose | undefined;
-  let scene: string | undefined;
+  let sceneId: string | undefined;
   for (const entry of encoded.split(";")) {
     const split = entry.indexOf(":");
     if (split < 1) continue;
@@ -171,9 +171,7 @@ export function decodeState(encoded: string, definition: StageDefinition): { rea
       }
       case "hidden": next.hiddenParts = names(); break;
       case "off": next.filtersOff = names(); break;
-      case "scene":
-        if (definition.scenes?.some((entry) => entry.id === value)) scene = value;
-        break;
+      case "scene": sceneId = value; break;
       case "travel": {
         const [scene, saved, ...extra] = value.split(",");
         const spec = definition.scenes?.find((entry) => entry.id === scene)?.travel;
@@ -203,10 +201,12 @@ export function decodeState(encoded: string, definition: StageDefinition): { rea
       }
     }
   }
-  // Older links only name the scene inside travel. Never apply another scene's motion.
-  scene ??= next.travel?.scene;
-  if (next.travel && next.travel.scene !== scene) delete next.travel;
-  return { state: next, ...(camera && { camera }), ...(scene && { scene }) };
+  // Only legacy links infer a scene from valid travel. If the range has
+  // shrunk, restore just the scene's initial distance, keeping the saved view.
+  const scene = definition.scenes?.find((entry) => entry.id === (sceneId ?? next.travel?.scene));
+  if (!scene?.travel) delete next.travel;
+  else if (next.travel?.scene !== scene.id) next.travel = { scene: scene.id, mm: scene.travel.initialMm ?? 0 };
+  return { state: next, ...(camera && { camera }), ...(scene && { scene: scene.id }) };
 }
 
 /** Drop what a link names but the model no longer has, or isolating it would fade everything. */
