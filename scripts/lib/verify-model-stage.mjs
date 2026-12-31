@@ -34,6 +34,12 @@ async function withPage(root, chromeBin, siteDir, body) {
     }
     const { cdp } = session;
     const page = {
+      touch: (enabled) => cdp.send("Emulation.setTouchEmulationEnabled", { enabled }),
+      escape: async () => {
+        for (const type of ["rawKeyDown", "keyUp"]) {
+          await cdp.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        }
+      },
       open: (pathname) => cdpModule.navigate(cdp, site.origin, pathname),
       evaluate: (expression) => cdpModule.evaluate(cdp, expression),
       waitFor: (expression) => cdpModule.waitFor(cdp, expression, 60_000),
@@ -100,19 +106,65 @@ async function checkComparison(page, selector) {
   assert(middle.gold > Math.max(3 * a.gold, 20), "B-only brass flag missing " + stats);
   assert(high.row > middle.row + high.h * 0.02 && middle.row > low.row + high.h * 0.02,
     "the teal tray did not rise twice " + stats);
+  // Without transient user activation Chromium rejects native fullscreen and
+  // the viewer opens its fixed fallback. Losing WebGL must not trap the reader.
+  await page.evaluate(`viewer.querySelector("[data-stage-fullscreen]").click()`);
+  await page.waitFor(`viewer.hasAttribute("data-stage-expanded") && !document.fullscreenElement`);
   await page.evaluate(`viewer.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`);
   await page.waitFor(`viewer.dataset.stagePhase === "error" && !viewer.querySelector("canvas")`);
+  assert(await page.evaluate(`!!viewer.querySelector("[data-stage-fullscreen]")`), "lost fullscreen exit on context loss");
+  await page.escape();
+  await page.waitFor(`!viewer.hasAttribute("data-stage-expanded") &&
+    document.activeElement === viewer.querySelector('.zcd-stage__choices [aria-pressed="true"]')`);
   await page.evaluate(`viewer.querySelector(".zcd-stage__start").click()`);
   await page.waitFor(`viewer.dataset.stagePhase === "ready"`);
   assert(await page.evaluate(`__problems.length === 0`), "unexpected comparison console errors");
 }
 
+/** The RV1 inspector and layer list must both leave Section usable. */
+async function checkSection(page) {
+  await page.waitFor(`document.querySelector("#probe .zcd-stage__inspector")?.textContent.includes("RV1")`);
+  await page.evaluate(`(() => {
+    const root = document.querySelector("#probe");
+    if (!root.querySelector(".zcd-stage__panel")) root.querySelector(".zcd-stage__header button").click();
+    window.originalStyle = root.style.cssText;
+    root.style.boxSizing = "content-box";
+    root.style.maxWidth = "none";
+  })()`);
+  for (const width of [545, 691, 736, 255, 275]) {
+    if (width === 255) await page.touch(true);
+    const result = await page.evaluate(`(async () => {
+      const root = document.querySelector("#probe");
+      root.style.width = "${width}px";
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const box = name => root.querySelector(".zcd-stage__" + name).getBoundingClientRect();
+      const bar = box("section-bar");
+      const controls = [...root.querySelectorAll(".zcd-stage__section-bar :is(button, input)")];
+      const coarse = matchMedia("(pointer: coarse)").matches;
+      return {
+        width: root.clientWidth, coarse,
+        gap: bar.top - Math.max(box("inspector").bottom, box("panel").bottom),
+        usable: controls.length === 6 && controls.every(control => {
+          const r = control.getBoundingClientRect();
+          return r.left >= bar.left && r.right <= bar.right && r.top >= bar.top && r.bottom <= bar.bottom &&
+            Math.min(r.width, r.height) >= (coarse ? 44 : 1);
+        }),
+      };
+    })()`);
+    assert(result.width === width && result.gap >= 0 && result.usable && (width > 275 || result.coarse),
+      "unreachable section controls " + JSON.stringify(result));
+  }
+  await page.touch(false);
+  await page.evaluate(`void (document.querySelector("#probe").style.cssText = originalStyle)`);
+}
+
 /** The built page's island hydrates and draws the model. */
 export async function checkHydratedStage({ root, chromeBin, distDir, pathname }) {
   await withPage(root, chromeBin, distDir, async (page) => {
-    await page.open(pathname);
+    await page.open(pathname + "?stage-probe=selected:RV1;section:x0.5");
     await page.evaluate(`document.querySelector(".zcd-stage").scrollIntoView()`);
     await page.waitFor(`["ready", "error", "unavailable"].includes(document.querySelector(".zcd-stage").dataset.stagePhase)`);
+    await checkSection(page);
     await checkComparison(page, "#compare");
     const found = await page.evaluate(`({
       phase: document.querySelector(".zcd-stage").dataset.stagePhase,

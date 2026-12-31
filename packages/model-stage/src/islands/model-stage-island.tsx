@@ -80,6 +80,20 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     if (hostRef.current !== null) void stage.load(hostRef.current, choice);
   };
 
+  const leaveExpanded = (): void => {
+    isExpanded.value = false;
+    // The original trigger disappears outside fullscreen during loading and
+    // errors. Return to the active choice or retry action in that case.
+    queueMicrotask(() => {
+      const root = rootRef.current;
+      if (!root?.isConnected) return;
+      const target = root.querySelector<HTMLElement>(
+        '[data-stage-fullscreen], .zcd-stage__choices [aria-pressed="true"], .zcd-stage__start',
+      );
+      (target ?? hostRef.current)?.focus();
+    });
+  };
+
   scope.onActivate(() => {
     const root = rootRef.current;
     const host = hostRef.current;
@@ -125,7 +139,18 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     system.addEventListener("change", onSystem);
     const onPress = (event: PointerEvent): void => { isEngaged.value = event.composedPath().includes(host); };
     document.addEventListener("pointerdown", onPress, true);
-    const onFullscreen = (): void => { isExpanded.value = document.fullscreenElement === root; };
+    const onFullscreen = (): void => {
+      if (document.fullscreenElement === root) isExpanded.value = true;
+      else if (isExpanded.value) leaveExpanded();
+    };
+    // The viewport may have lost focus when a load changed the controls.
+    // Give the viewport and open popovers first refusal on Escape.
+    const onEscape = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented || !isExpanded.value || document.fullscreenElement !== null) return;
+      event.preventDefault();
+      leaveExpanded();
+    };
+    document.addEventListener("keydown", onEscape);
     document.addEventListener("fullscreenchange", onFullscreen);
     const arrival = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -148,6 +173,7 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
       system.removeEventListener("change", onSystem);
       document.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("keydown", onEscape);
     };
   });
   scope.effect(() => {
@@ -164,7 +190,7 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     if (document.fullscreenElement === root) {
       await document.exitFullscreen();
     } else if (isExpanded.value) {
-      isExpanded.value = false;
+      leaveExpanded();
     } else {
       // iPhone Safari has no element fullscreen; a fixed layer looks the same.
       try {
@@ -195,7 +221,6 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     else if (key === "escape" && stage.measuring.value) stage.setMeasuring(false);
     else if (key === "escape" && stage.state.value.isolate !== null) stage.update({ isolate: null });
     else if (key === "escape" && selected !== null) stage.select(null);
-    else if (key === "escape" && isExpanded.value && document.fullscreenElement === null) isExpanded.value = false;
     else return;
     event.preventDefault();
   };
@@ -220,8 +245,8 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
             )}</For>
           </div>
         )}</Show>
-        <Show when={stage.ready}>{() => (
-          <button type="button" class="zcd-stage__button" title={computed(() => isExpanded.value ? strings.exitFullscreen : strings.fullscreen)} aria-label={computed(() => isExpanded.value ? strings.exitFullscreen : strings.fullscreen)} on:click={toggleFullscreen}>
+        <Show when={computed(() => stage.ready.value || isExpanded.value)}>{() => (
+          <button type="button" data-stage-fullscreen="" class="zcd-stage__button" title={computed(() => isExpanded.value ? strings.exitFullscreen : strings.fullscreen)} aria-label={computed(() => isExpanded.value ? strings.exitFullscreen : strings.fullscreen)} on:click={toggleFullscreen}>
             <Show when={isExpanded} fallback={() => <Icon name="fullscreen" />}>{() => <Icon name="exitFullscreen" />}</Show>
           </button>
         )}</Show>
