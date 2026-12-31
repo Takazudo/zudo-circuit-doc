@@ -20,3 +20,18 @@ describe("ModelStage SSR", () => {
     assert.match(html, /JavaScriptとWebGLが必要です/u);
   });
 });
+
+it("keeps comparison choices inert until activation and rejects ambiguous inputs", () => {
+  const a = { id: "a", label: "A", src: "./a.glb" };
+  const b = { id: "b", label: "B", src: "./b.stage.json" };
+  const render = (props: object) => renderToString(h(ModelStage, { ...props, title: "Compare" }));
+  const html = render({ variants: [a, b], load: "click" });
+  assert.match(html, /needs JavaScript and WebGL/u);
+  assert.doesNotMatch(html, /class="zcd-stage__choices"/u);
+  for (const variants of [[a], [a, a], [a, { ...b, id: "x.y" }], [a, { ...b, label: "" }], [a, { ...b, src: "java\tscript:foo" }]]) {
+    assert.throws(() => render({ variants }), /variants/u);
+  }
+  assert.throws(() => render({ variants: [a, { ...b, label: a.label }] }), /variants\[1\]\.label/u);
+  assert.throws(() => render({ variants: [a, { ...b, src: a.src }] }), /variants\[1\]\.src/u);
+  assert.throws(() => render({ variants: [a, b], src: "x.glb" }), /variants/u);
+});

@@ -3,9 +3,11 @@
 
 import { Island } from "@takazudo/zfb";
 import { ModelStageIsland } from "./islands/model-stage-island.tsx";
-import type { StageDefinition } from "./stage/definition.ts";
+import type { StageDefinition, StageVariant } from "./stage/definition.ts";
 
 export type ModelStageProps = {
+  /** Mutually exclusive with src and definition. Only the chosen model loads. */
+  readonly variants?: readonly StageVariant[];
   /** A model file (`.glb`, `.stl`, `.wrl`) or a stage definition (`.json`). */
   readonly src?: string;
   /** A definition written in the page instead of a file. */

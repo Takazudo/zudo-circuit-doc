@@ -125,3 +125,18 @@ function automaticLayers(definition: StageDefinition, meshes: readonly MeshIdent
     layerOf: (mesh) => ids.get(nameOf(mesh)) ?? OTHER,
   };
 }
+
+/** Displacement in the already converted stage frame. Layers are parent-first. */
+export function travelOffsets(definition: StageDefinition, layers: readonly LayerNode[], travel?: { scene: string; mm: number }): Map<string, Vec3> {
+  const result = new Map<string, Vec3>();
+  const spec = travel && definition.scenes?.find((scene) => scene.id === travel.scene)?.travel;
+  if (!spec || !travel) return result;
+  const scale = travel.mm / Math.hypot(...spec.offset);
+  if (!Number.isFinite(scale) || scale < 0 || scale > 1) return result;
+  const [x, y, z] = spec.offset;
+  const delta: Vec3 = [x * scale, y * scale, z * scale];
+  for (const layer of layers) {
+    if (layer.id === spec.layer || (layer.parent !== null && result.has(layer.parent))) result.set(layer.id, delta);
+  }
+  return result;
+}

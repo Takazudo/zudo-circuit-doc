@@ -15,6 +15,24 @@ import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
 import { formatOf, sourcePlacement, type StageSource } from "../definition.ts";
 import { markNodePieces } from "./collect.ts";
 
+/** Capture ownership before assembly detaches meshes and replaces materials. */
+export function sourceResources(root: Object3D): Set<{ dispose(): void }> {
+  const owned = new Set<{ dispose(): void }>();
+  root.traverse((object) => {
+    const mesh = object as Mesh;
+    if (mesh.geometry) owned.add(mesh.geometry);
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!material) continue;
+      owned.add(material);
+      for (const value of Object.values(material)) {
+        const texture = value as { isTexture?: boolean; dispose(): void } | null;
+        if (texture?.isTexture) owned.add(texture);
+      }
+    }
+  });
+  return owned;
+}
+
 export type LoadProgress = { readonly loaded: number; readonly total: number };
 
 /** Objects a host builds itself, keyed by source id. The stage takes ownership. */
@@ -29,17 +47,23 @@ export async function loadSource(
   signal: AbortSignal,
   objects: StageObjects,
   onProgress: (progress: LoadProgress) => void,
+  disposeLate: (resource: { dispose(): void }) => void = (resource) => resource.dispose(),
 ): Promise<Group> {
-  const provided = objects[source.id];
+  signal.throwIfAborted();
+  const provided = Object.hasOwn(objects, source.id) ? objects[source.id] : undefined;
   let object: Object3D;
   if (provided !== undefined) {
     object = await provided();
   } else {
     if (source.url === undefined) throw new Error(`Source "${source.id}" has no URL and no object`);
     const bytes = await download(source, signal, onProgress);
+    signal.throwIfAborted();
     object = await parse(bytes, source, index);
   }
-  signal.throwIfAborted();
+  if (signal.aborted) {
+    for (const resource of sourceResources(object)) disposeLate(resource);
+    signal.throwIfAborted();
+  }
 
   const { millimetres, up } = sourcePlacement(provided === undefined ? source : { unit: "mm", up: "y", ...source });
   const oriented = new Group();
@@ -60,6 +84,7 @@ async function download(source: StageSource, signal: AbortSignal, onProgress: (p
   if (!response.ok) throw new Error(`${source.url} answered HTTP ${response.status}`);
   const bytes = await readAll(response, onProgress);
   if (source.sha256 !== undefined) {
+    if (!crypto.subtle) throw new Error("SHA-256 verification requires HTTPS or localhost");
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const actual = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     if (actual !== source.sha256) throw new Error(`${source.url} does not match its recorded SHA-256`);

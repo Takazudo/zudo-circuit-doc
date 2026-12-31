@@ -3,6 +3,8 @@
 
 export type Vec3 = readonly [number, number, number];
 
+export type StageVariant = { readonly id: string; readonly label: string; readonly src: string };
+
 export type StageFormat = "glb" | "stl" | "wrl";
 /** `kicad` is the 0.1 inch unit KiCad's WRL package models are drawn in. */
 export type StageUnit = "mm" | "cm" | "m" | "in" | "kicad";
@@ -105,6 +107,8 @@ export type StageScene = {
   readonly id: string;
   readonly label: string;
   readonly view?: string;
+  /** Independent displacement in stage millimetres, inherited by child layers. */
+  readonly travel?: { readonly label: string; readonly layer: string; readonly offset: Vec3; readonly initialMm?: number };
   readonly explode?: number;
   readonly section?: StageSection;
   readonly isolate?: string;
@@ -195,6 +199,30 @@ function safeUrl(value: unknown, path: string): void {
   // Browsers drop these before they read the scheme, so "java\tscript:" still runs.
   const seen = text(value, path).replace(/^[\u0000-\u0020]+|[\t\n\r]/gu, "");
   if (UNSAFE_SCHEME.test(seen)) throw new StageDefinitionError(path, "uses a scheme that is not allowed");
+}
+
+export function validateVariants({ variants, src, definition }: {
+  readonly variants?: readonly StageVariant[]; readonly src?: string; readonly definition?: StageDefinition;
+}): void {
+  if (variants === undefined) return;
+  if (src !== undefined || definition !== undefined) throw new StageDefinitionError("variants", "cannot be combined with src or definition");
+  if (list(variants, "variants").length < 2) throw new StageDefinitionError("variants", "needs at least two choices");
+  const taken = new Set<string>();
+  const labels = new Set<string>();
+  const sources = new Set<string>();
+  for (const [index, entry] of variants.entries()) {
+    const path = `variants[${index}]`;
+    const item = record(entry, path);
+    identifier(item.id, path + ".id", taken);
+    const label = text(item.label, path + ".label").trim();
+    if (labels.has(label)) throw new StageDefinitionError(path + ".label", "is used twice");
+    labels.add(label);
+    const url = text(item.src, path + ".src").trim();
+    if (sources.has(url)) throw new StageDefinitionError(path + ".src", "is used twice");
+    sources.add(url);
+    safeUrl(url, path + ".src");
+    if (!URL.canParse(url, "https://example.org/")) throw new StageDefinitionError(path + ".src", "is not a URL");
+  }
 }
 
 function matches(value: unknown, path: string): void {
@@ -310,6 +338,20 @@ export function parseStageDefinition(value: unknown): StageDefinition {
     text(scene.label, `${path}.label`);
     oneOf(scene.shading, SHADINGS, `${path}.shading`);
     oneOf(scene.projection, PROJECTIONS, `${path}.projection`);
+    if (scene.travel !== undefined) {
+      const at = path + ".travel";
+      const travel = record(scene.travel, at);
+      text(travel.label, at + ".label");
+      if (!layerIds.has(text(travel.layer, at + ".layer"))) throw new StageDefinitionError(at + ".layer", "must name a declared layer");
+      if (travel.offset === undefined) throw new StageDefinitionError(at + ".offset", "is required");
+      vector(travel.offset, at + ".offset");
+      const length = Math.hypot(...travel.offset as Vec3);
+      if (!Number.isFinite(length) || length === 0) throw new StageDefinitionError(at + ".offset", "must have finite positive length");
+      const mm = travel.initialMm;
+      if (mm !== undefined && !(typeof mm === "number" && Number.isFinite(mm) && mm >= 0 && mm <= length)) {
+        throw new StageDefinitionError(at + ".initialMm", `must be between 0 and ${length}`);
+      }
+    }
     knownLayer(scene.isolate, `${path}.isolate`);
     if (scene.layers !== undefined) {
       for (const [id, mode] of Object.entries(record(scene.layers, `${path}.layers`))) {

@@ -5,6 +5,7 @@
 // zfb does not build. scripts/build-standalone.mjs bundles this module too.
 import { mount } from "@takazudo/zfb/zudo-react/client";
 
+import { validateVariants } from "./stage/definition.ts";
 import type { ModelStageProps } from "./component.tsx";
 import { ModelStageIsland, type ModelStageIslandProps } from "./islands/model-stage-island.tsx";
 
@@ -29,6 +30,7 @@ const mounted = new WeakSet<Element>();
 export function mountModelStage(element: HTMLElement, props: ModelStageProps): MountedModelStage {
   if (!element.isConnected) throw new Error("mountModelStage: the element is not in the document");
   if (mounted.has(element)) throw new Error("mountModelStage: this element already holds a viewer; dispose it first");
+  validateVariants(props);
   const { id = freeId(element.ownerDocument), height = "36rem", load = "visible", ...rest } = props;
 
   const container = element.ownerDocument.createElement("div");

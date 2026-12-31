@@ -88,3 +88,55 @@ describe("scenes and links", () => {
     assert.deepEqual(decodeState("layers:case.x;section:q9;explode:NaN;camera:1,2;shading:neon;background:javascript;%%%", definition), { state: { ...start, layers: {} } });
   });
 });
+
+it("resets travel on scene changes and drops only malformed travel in shared views", () => {
+  const scene = { id: "slide", label: "Slide", travel: { label: "Move", layer: "case", offset: [0, -32, 0], initialMm: 16 } } as const;
+  const withTravel = { ...definition, scenes: [scene] };
+  const first = applyScene(start, withTravel, scene);
+  assert.deepEqual(first.travel, { scene: "slide", mm: 16 });
+  const moved = { ...first, selected: "U1", explode: 0.5, travel: { scene: "slide", mm: 17.123456789 } };
+  assert.deepEqual(decodeState(encodeState(moved, withTravel), withTravel).state, moved);
+  assert.deepEqual(applyScene(moved, withTravel, scene), first);
+  assert.deepEqual(applyScene(moved, withTravel, { id: "still", label: "Still" }), start);
+  for (const bad of ["slide,33", "slide,-1", "slide,", "slide,NaN", "slide,1,", "other,12", "slide,0x1", "slide,Infinity"]) {
+    assert.deepEqual(decodeState("explode:0.5;travel:" + bad + ";selected:U1", withTravel).state, { ...start, explode: 0.5, selected: "U1" });
+  }
+});
+
+it("shares a stationary scene separately from travel and ignores removed scenes", () => {
+  const slide = { id: "slide", label: "Slide", travel: { label: "Move", layer: "case", offset: [0, 32, 0] } } as const;
+  const size = { id: "size", label: "Dimensions", dimensions: true };
+  const study = { ...definition, scenes: [slide, size] };
+  const state = applyScene(start, study, size);
+  const link = encodeState(state, study, undefined, size.id);
+  assert.deepEqual(decodeState(link, study), { state, scene: size.id });
+  assert.deepEqual(decodeState(link + ";travel:slide,16", study), { state, scene: size.id });
+  assert.deepEqual(decodeState(link, { ...study, scenes: [slide] }), { state });
+  assert.deepEqual(decodeState("dimensions:1", study), { state });
+  assert.equal(decodeState("travel:slide,16", study).scene, "slide");
+});
+
+it("restores only the travel default when a linked scene's range shrinks", () => {
+  const study = (max: number, initialMm?: number): StageDefinition => ({
+    ...definition,
+    scenes: [{ id: "slide", label: "Lift", travel: {
+      label: "Height", layer: "case", offset: [0, max, 0], ...(initialMm !== undefined && { initialMm }),
+    } }],
+  });
+  const old = study(64);
+  const camera = { target: [1, 2, 3], azimuth: 0.5, elevation: 0.25, height: 180 } as const;
+  const saved = { ...start, selected: "U1", explode: 0.5, grid: true, notes: true };
+  const withDistance = (mm: number) => ({ ...saved, travel: { scene: "slide", mm } });
+  const link = encodeState(withDistance(40), old, camera, "slide");
+  assert.deepEqual(decodeState(link, old), { scene: "slide", state: withDistance(40), camera });
+  for (const initial of [16, undefined]) {
+    const current = study(32, initial);
+    const expected = { scene: "slide", state: withDistance(initial ?? 0), camera };
+    assert.deepEqual(decodeState(link, current), expected);
+    assert.deepEqual(decodeState(link.replace("slide,40", "slide,NaN"), current), expected);
+    assert.deepEqual(decodeState(link.replace("slide,40", "slide,0"), current).state, withDistance(0));
+    assert.deepEqual(decodeState(link.replace("scene:slide", "scene:gone"), current), { state: saved, camera });
+    assert.deepEqual(decodeState("scene:gone;travel:slide,16", current), { state: start });
+    assert.deepEqual(decodeState("travel:slide,32", current).state.travel, { scene: "slide", mm: 32 });
+  }
+});

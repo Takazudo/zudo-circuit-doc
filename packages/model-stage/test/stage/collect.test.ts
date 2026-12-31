@@ -92,3 +92,78 @@ describe("finishes", () => {
     assert.equal(library.base(decal, "mask-green").transparent, false);
   });
 });
+
+it("disposes a late object with shared resources exactly once", async () => {
+  const { loadSource } = await import("../../src/stage/runtime/load.ts");
+  const abort = new AbortController();
+  const material = new MeshStandardMaterial({ map: new Texture() });
+  const mesh = new Mesh(new BoxGeometry(), material);
+  mesh.add(new Mesh(mesh.geometry, material));
+  const released: string[] = [];
+  material.addEventListener("dispose", () => released.push("material"));
+  material.map!.addEventListener("dispose", () => released.push("texture"));
+  mesh.geometry.addEventListener("dispose", () => released.push("geometry"));
+  let finish!: (mesh: Object3D) => void;
+  const pending = new Promise<Object3D>((resolve) => { finish = resolve; });
+  const load = loadSource({ id: "part" }, 0, abort.signal, { part: () => pending }, () => assert.fail());
+  abort.abort();
+  finish(mesh);
+  await assert.rejects(load, { name: "AbortError" });
+  assert.deepEqual(released.sort(), ["geometry", "material", "texture"]);
+});
+
+it("converts programmatic parent and child meshes once in either frame", async () => {
+  const { loadSource } = await import("../../src/stage/runtime/load.ts");
+  for (const up of ["y", "z"] as const) {
+    const parent = named("parent");
+    const child = named("child");
+    parent.add(child);
+    if (up === "y") {
+      parent.position.set(0.01, 0.03, -0.02);
+      child.position.set(0, 0.004, 0);
+    } else {
+      parent.position.set(10, 20, 30);
+      child.position.set(0, 0, 4);
+    }
+    const placed = await loadSource({ id: "tree", up, unit: up === "y" ? "m" : "mm" }, 0,
+      new AbortController().signal, { tree: () => parent }, () => assert.fail());
+    const found = collectMeshes(placed, "tree");
+    assert.deepEqual(found.map((entry) => entry.identity.path), [["parent"], ["parent", "child"]]);
+    for (const [i, entry] of found.entries()) {
+      assert.ok(new Vector3().setFromMatrixPosition(entry.world).distanceTo(new Vector3(10, 30 + 4 * i, -20)) < 1e-4);
+    }
+  }
+});
+
+it("releases shared resources once per failed attempt, including later sources", async () => {
+  const { createStage } = await import("../../src/stage/runtime/create-stage.ts");
+  const { initialState } = await import("../../src/stage/state.ts");
+  const definition = { version: 1, title: "Shared", sources: [{ id: "first" }, { id: "late" }, { id: "broken" }] } as const;
+  const geometry = new BoxGeometry();
+  const texture = new Texture();
+  const material = new MeshStandardMaterial({ map: texture });
+  const counts = { geometry: 0, material: 0, texture: 0, extra: 0 };
+  geometry.addEventListener("dispose", () => counts.geometry++);
+  material.addEventListener("dispose", () => counts.material++);
+  texture.addEventListener("dispose", () => counts.texture++);
+  for (const attempt of [1, 2]) {
+    let finish!: (object: Object3D) => void;
+    const pending = new Promise<Object3D>((resolve) => { finish = resolve; });
+    const late = new Mesh(geometry, material);
+    const extra = new BoxGeometry();
+    extra.addEventListener("dispose", () => counts.extra++);
+    late.add(new Mesh(extra, material));
+    // Failure occurs before any browser or WebGL setup.
+    await assert.rejects(createStage({} as HTMLElement, {
+      definition, state: initialState(definition), objects: {
+        first: () => new Mesh(geometry, material),
+        late: () => pending,
+        broken: async () => { throw new Error("rejected source"); },
+      },
+    }), /rejected source/u);
+    assert.deepEqual(counts, { geometry: attempt, material: attempt, texture: attempt, extra: attempt - 1 });
+    finish(late);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(counts, { geometry: attempt, material: attempt, texture: attempt, extra: attempt });
+  }
+});

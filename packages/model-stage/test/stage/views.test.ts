@@ -39,3 +39,11 @@ describe("backdrops", () => {
     assert.equal(resolveBackdrop("#f0e0a0", "dark").tone, "light");
   });
 });
+
+it("reserves measured label space in the remaining viewport for both projections", () => {
+  const box = { min: [-1, -1, 0], max: [1, 1, 0] } as const;
+  const room = { canvasHeight: 400, width: 200, height: 300, points: [{ offset: [60, 0, 0] as const, width: 80, height: 24 }] };
+  for (const projection of ["orthographic", "perspective"] as const) {
+    near(fitHeight(box, { azimuth: 0, elevation: 0 }, 1, projection, 28, room), 400);
+  }
+});

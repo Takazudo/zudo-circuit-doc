@@ -31,6 +31,18 @@ export class LabelLayer {
     label.at.copy(at);
   }
 
+  /** Measure with the same cascade, font and padding as the visible labels. */
+  measureDimension(text: string): { width: number; height: number } {
+    const probe = this.element.ownerDocument.createElement("span");
+    probe.className = "zcd-stage__label";
+    probe.dataset.kind = "dimension";
+    probe.textContent = text;
+    this.element.append(probe);
+    const box = probe.getBoundingClientRect();
+    probe.remove();
+    return { width: box.width, height: box.height };
+  }
+
   at(id: string): Vector3 | null {
     return this.labels.get(id)?.at ?? null;
   }
@@ -49,11 +61,25 @@ export class LabelLayer {
   }
 
   update(camera: Camera, width: number, height: number): void {
+    const occupied: { x: number; y: number; width: number; height: number }[] = [];
     for (const { node, at } of this.labels.values()) {
       const { x, y, z } = this.point.copy(at).project(camera);
       const visible = z > -1 && z < 1 && Math.abs(x) < 1.1 && Math.abs(y) < 1.1;
       node.style.visibility = visible ? "visible" : "hidden";
-      if (visible) node.style.transform = `translate(${((x + 1) / 2) * width}px, ${((1 - y) / 2) * height}px) translate(-50%, -50%)`;
+      if (!visible) continue;
+      const cx = ((x + 1) / 2) * width;
+      let cy = ((1 - y) / 2) * height;
+      if (node.dataset.kind === "dimension") {
+        const w = node.offsetWidth;
+        const h = node.offsetHeight;
+        // Thin parts can put two labels on the same projected point.
+        const positions = [0, -1, 1, -2, 2].map((step) => cy + step * (h + 4));
+        cy = positions.find((candidate) => candidate >= h / 2 && candidate <= height - h / 2 &&
+          occupied.every((box) => Math.abs(box.x - cx) >= (w + box.width) / 2 + 2 ||
+            Math.abs(box.y - candidate) >= (h + box.height) / 2 + 2)) ?? cy;
+        occupied.push({ x: cx, y: cy, width: w, height: h });
+      }
+      node.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
     }
   }
 

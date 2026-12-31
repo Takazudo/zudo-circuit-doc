@@ -3,8 +3,10 @@ import {
   Color,
   DirectionalLight,
   EdgesGeometry,
+  Frustum,
   Group,
   LineSegments,
+  Matrix4,
   MathUtils,
   NeutralToneMapping,
   OrthographicCamera,
@@ -30,12 +32,12 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 import { resolveBackdrop } from "../backdrops.ts";
 import type { LayerMode, StageDefinition, Vec3 } from "../definition.ts";
-import { indexStage, type LayerNode } from "../layers.ts";
+import { indexStage, travelOffsets, type LayerNode } from "../layers.ts";
 import { resolvePieceMode, type StageState } from "../state.ts";
 import { anglesOf, clamp, directionOf, fitHeight, mixPose, stageViews, type Bounds, type CameraPose } from "../views.ts";
 import { collectMeshes } from "./collect.ts";
-import { backdropTexture, ContactShadow, disposeGeometry, StageGrid } from "./ground.ts";
-import { loadSource, type StageObjects } from "./load.ts";
+import { backdropTexture, ContactShadow, StageGrid } from "./ground.ts";
+import { loadSource, sourceResources, type StageObjects } from "./load.ts";
 import { MaterialLibrary, type Look } from "./materials.ts";
 import { dimensionLines, LabelLayer, LineSet, millimetres } from "./overlays.ts";
 
@@ -60,6 +62,8 @@ export type StageOptions = {
   readonly reducedMotion?: boolean;
   /** Pixels on the left covered by the host's own panel; the model centres in the rest. */
   readonly inset?: () => number;
+  /** Additional space occupied by controls when fitting dimensions, in CSS pixels. */
+  readonly dimensionInsets?: () => { top: number; right: number; bottom: number };
   /** Bytes received across every source; `total` is 0 while unknown. */
   readonly onProgress?: (progress: { readonly loaded: number; readonly total: number }) => void;
   /** A click on a part, or `null` on empty space. */
@@ -84,7 +88,8 @@ export type Stage = {
   readonly pan: (x: number, y: number) => void;
   readonly zoom: (factor: number) => void;
   readonly camera: () => CameraPose;
-  readonly setCamera: (pose: CameraPose) => void;
+  /** A variant switch can opt into Fit when its entire visible box misses the view. */
+  readonly setCamera: (pose: CameraPose, options?: { readonly fitIfOutside: boolean }) => void;
   /** While off, the wheel and vertical swipes scroll the page. */
   readonly setWheelZoom: (enabled: boolean) => void;
   readonly setMeasuring: (enabled: boolean) => void;
@@ -97,8 +102,6 @@ export type Stage = {
 
 const FOV = 28;
 const FIT_MARGIN = 1.1;
-/** Leaves room for the dimension lines and their labels outside the model. */
-const DIMENSION_MARGIN = 1.26;
 const TWEEN_MS = 520;
 const EDGE_ANGLE = 28;
 
@@ -120,27 +123,48 @@ type Piece = {
 export async function createStage(host: HTMLElement, options: StageOptions): Promise<Stage> {
   const { definition } = options;
   const lifetime = new AbortController();
-  const abort = (): void => lifetime.abort(options.signal?.reason);
-  options.signal?.addEventListener("abort", abort, { once: true });
   options.signal?.throwIfAborted();
 
   const progress = definition.sources.map(() => ({ loaded: 0, total: 0 }));
-  const sources = await Promise.all(definition.sources.map((source, index) =>
-    loadSource(source, index, lifetime.signal, options.objects ?? {}, (at) => {
-      progress[index] = at;
-      options.onProgress?.({
-        loaded: progress.reduce((sum, entry) => sum + entry.loaded, 0),
-        total: progress.some((entry) => entry.total === 0) ? 0 : progress.reduce((sum, entry) => sum + entry.total, 0),
-      });
-    }).catch((error: unknown) => {
-      lifetime.abort(error);
-      throw error;
-    }),
-  ));
-
-  lifetime.signal.throwIfAborted();
-
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
+  const owned = new Set<{ dispose(): void }>();
+  // Late parsers and earlier sources may share geometry, materials or textures.
+  // Keep identity local to this attempt, even after cleanup clears the strong set.
+  const released = new WeakSet<object>();
+  function release(resource: { dispose(): void }): void {
+    if (released.has(resource)) return;
+    released.add(resource);
+    resource.dispose();
+  }
+  const abort = () => cleanup();
+  options.signal?.addEventListener("abort", abort, { once: true });
+  const cleanup = () => {
+    options.signal?.removeEventListener("abort", abort);
+    lifetime.abort(options.signal?.reason);
+    for (const resource of owned) release(resource);
+    owned.clear();
+  };
+  let sources: readonly Object3D[];
+  let renderer: WebGLRenderer;
+  try {
+    sources = await Promise.all(definition.sources.map(async (source, index) => {
+      const object = await loadSource(source, index, lifetime.signal, options.objects ?? {}, (at) => {
+        if (lifetime.signal.aborted) return;
+        progress[index] = at;
+        options.onProgress?.({
+          loaded: progress.reduce((sum, entry) => sum + entry.loaded, 0),
+          total: progress.some((entry) => entry.total === 0) ? 0 : progress.reduce((sum, entry) => sum + entry.total, 0),
+        });
+      }, release);
+      for (const resource of sourceResources(object)) owned.add(resource);
+      if (lifetime.signal.aborted) cleanup();
+      return object;
+    }));
+    lifetime.signal.throwIfAborted();
+    renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = NeutralToneMapping;
   renderer.localClippingEnabled = true;
@@ -151,8 +175,12 @@ export async function createStage(host: HTMLElement, options: StageOptions): Pro
   host.append(renderer.domElement);
   const labels = new LabelLayer(host);
   try {
-    return assemble({ host, options, lifetime, abort, sources, renderer, labels });
+    const stage = assemble({ host, options, lifetime, sources, renderer, labels, owned, cleanup });
+    options.signal?.removeEventListener("abort", abort);
+    options.signal?.addEventListener("abort", stage.dispose, { once: true });
+    return stage;
   } catch (error) {
+    cleanup();
     labels.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
@@ -161,14 +189,15 @@ export async function createStage(host: HTMLElement, options: StageOptions): Pro
   }
 }
 
-function assemble({ host, options, lifetime, abort, sources, renderer, labels }: {
+function assemble({ host, options, lifetime, sources, renderer, labels, owned, cleanup }: {
   readonly host: HTMLElement;
   readonly options: StageOptions;
   readonly lifetime: AbortController;
-  readonly abort: () => void;
   readonly sources: readonly Object3D[];
   readonly renderer: WebGLRenderer;
   readonly labels: LabelLayer;
+  readonly owned: Set<{ dispose(): void }>;
+  readonly cleanup: () => void;
 }): Stage {
   const { definition, reducedMotion = false } = options;
 
@@ -176,9 +205,15 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
-  const environment = pmrem.fromScene(room, 0.03).texture;
-  room.dispose();
-  pmrem.dispose();
+  let environment: Texture;
+  try {
+    const target = pmrem.fromScene(room, 0.03);
+    owned.add(target);
+    environment = target.texture;
+  } finally {
+    room.dispose();
+    pmrem.dispose();
+  }
   scene.environment = environment;
   scene.environmentIntensity = 0.5;
   const key = new DirectionalLight("#fff8ee", 1.55);
@@ -198,6 +233,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   const dimensionSet = new LineSet("#2f7de1", false);
   const measureSet = new LineSet("#e2552f", true);
   const planeOutline = new LineSet("#e2552f", false);
+  for (const resource of [materials, shadow, grid, dimensionSet, measureSet, planeOutline, key.shadow]) owned.add(resource);
   scene.add(shadow.object, grid.object, dimensionSet.object, measureSet.object, planeOutline.object);
 
   // ── Sort meshes into pieces ───────────────────────────────────────────────
@@ -231,6 +267,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     piece.box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(world));
     const own = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
     const base = materials.base(own, layerById.get(layer)?.finish);
+    owned.add(base);
     mesh.material = base;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -249,6 +286,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   let state = options.state;
   let camera: PerspectiveCamera | OrthographicCamera = state.projection === "orthographic" ? orthographic : perspective;
   const controls = new OrbitControls(camera, renderer.domElement);
+  owned.add(controls);
   controls.enableDamping = !reducedMotion;
   controls.dampingFactor = 0.12;
   controls.zoomToCursor = true;
@@ -256,6 +294,11 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   let aspect = 1;
   let fittedAspect = 1;
   let inset = 0;
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let fittedPart: string | undefined;
+  let preserveCamera = false;
   const tan = Math.tan(MathUtils.degToRad(FOV / 2));
   const span = Math.max(assembledSize.length(), 1e-3);
 
@@ -265,7 +308,10 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     return { target: controls.target.toArray(), ...anglesOf(offset.toArray()), height };
   }
   function writePose(pose: CameraPose): void {
-    const height = clamp(pose.height, span * 0.004, span * 12);
+    // A shared camera can deliberately frame a much larger or smaller variant.
+    const height = pose.height;
+    controls.minDistance = Math.min(span * 0.004, height) / 2 / tan;
+    controls.maxDistance = Math.max(span * 12, height) / 2 / tan;
     const toward = new Vector3(...directionOf(pose));
     controls.target.set(...pose.target);
     perspective.position.copy(controls.target).addScaledVector(toward, height / 2 / tan);
@@ -274,8 +320,8 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     orthographic.zoom = 1;
     orthographic.top = height / 2;
     orthographic.bottom = -height / 2;
-    controls.minZoom = height / (span * 12);
-    controls.maxZoom = height / (span * 0.004);
+    controls.minZoom = Math.min(1, height / (span * 12));
+    controls.maxZoom = Math.max(1, height / (span * 0.004));
     shapeCameras();
     // Damping left over from a drag would push the new pose away.
     const { enableDamping } = controls;
@@ -289,7 +335,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     orthographic.right = orthographic.top * aspect;
     const width = host.clientWidth;
     const height = host.clientHeight;
-    for (const each of [perspective, orthographic]) each.setViewOffset(width, height, -inset / 2, 0, width, height);
+    for (const each of [perspective, orthographic]) each.setViewOffset(width, height, (right - inset) / 2, (bottom - top) / 2, width, height);
   }
   controls.minDistance = (span * 0.004) / 2 / tan;
   controls.maxDistance = (span * 12) / 2 / tan;
@@ -308,13 +354,27 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     const explode = shownExplode;
     placePieces(state.explode);
     const box = visibleBounds(part);
+    const measured = state.selected === null ? visibleBounds() : visibleBounds(state.selected);
     placePieces(explode);
-    const margin = part !== undefined ? 2.4 : state.dimensions ? DIMENSION_MARGIN : FIT_MARGIN;
-    return {
-      ...angles,
-      target: box.getCenter(new Vector3()).toArray(),
-      height: fitHeight(toBounds(box), angles, aspect * (1 - inset / Math.max(host.clientWidth, 1)), state.projection, FOV) * margin,
-    };
+    preserveCamera = false;
+    fittedPart = part;
+    const center = box.getCenter(new Vector3());
+    const width = Math.max(1, host.clientWidth - inset - right);
+    const height = Math.max(1, host.clientHeight - top - bottom);
+    const canvasHeight = Math.max(1, host.clientHeight);
+    const fit = fitHeight(toBounds(box), angles, width / height, state.projection, FOV) * canvasHeight / height;
+    let needed = fit * (part === undefined ? FIT_MARGIN : 2.4);
+    if (state.dimensions) {
+      const lines = dimensionLines(measured, directionOf(angles));
+      const offset = (point: Vector3): Vec3 => point.clone().sub(center).toArray();
+      const points = [
+        ...lines.points.map((point) => ({ offset: offset(point), width: 0, height: 0 })),
+        ...lines.labels.map((label) => ({ offset: offset(label.at), ...labels.measureDimension(label.text) })),
+      ];
+      needed = Math.max(needed, fitHeight(toBounds(box), angles, aspect, state.projection, FOV,
+        { width: width - 12, height: height - 12, canvasHeight, points }));
+    }
+    return { ...angles, target: center.toArray(), height: needed };
   }
 
   // ── Frame loop: runs only while something moves ───────────────────────────
@@ -458,9 +518,18 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   const pointer = new Vector2();
 
   // ── Applying state ────────────────────────────────────────────────────────
+  let offsets = travelOffsets(definition, index.layers, state.travel);
   function placePieces(amount: number): void {
     shownExplode = amount;
-    for (const piece of pieces) piece.group.position.copy(piece.travel).multiplyScalar(amount);
+    for (const piece of pieces) {
+      const position = piece.group.position.copy(piece.travel).multiplyScalar(amount);
+      const delta = offsets.get(piece.layer);
+      if (delta) {
+        position.x += delta[0];
+        position.y += delta[1];
+        position.z += delta[2];
+      }
+    }
     groundDirty = true;
   }
   let hovered: string | null = null;
@@ -491,6 +560,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
         entry.mesh.receiveShadow = !faint;
         if (outlined && entry.edges === null) {
           entry.edges = new LineSegments(new EdgesGeometry(entry.mesh.geometry as BufferGeometry, EDGE_ANGLE));
+          owned.add(entry.edges.geometry);
           entry.edges.raycast = () => {};
           entry.mesh.add(entry.edges);
         }
@@ -599,8 +669,15 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     if (changed("background")) applyBackdrop();
     if (changed("layers", "isolate", "hiddenParts", "filtersOff")) applyModes();
     else if (changed("selected", "shading") || (last.section === null) !== (next.section === null)) applyLooks();
-    if (changed("explode")) {
+    if (changed("travel", "explode")) {
       setMeasurePoints([]);
+      hover(null);
+    }
+    if (changed("travel")) {
+      offsets = travelOffsets(definition, index.layers, next.travel);
+      placePieces(shownExplode);
+    }
+    if (changed("explode")) {
       // A dragged slider is already continuous; only jumps are animated.
       if (reducedMotion || Math.abs(next.explode - shownExplode) < 0.12) {
         explodeFlight = null;
@@ -610,11 +687,15 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
       }
     }
     if (changed("section", "shadow", "grid")) groundDirty = true;
+    if (changed("dimensions")) {
+      resize();
+      if (next.dimensions) fly(fitted(flight?.to ?? readPose()));
+    }
     if (!next.dimensions) {
       dimensionSet.set([]);
       labels.clear("dim:");
     }
-    if (changed("notes", "explode", "layers", "isolate", "hiddenParts", "filtersOff")) applyNotes();
+    if (changed("notes", "travel", "explode", "layers", "isolate", "hiddenParts", "filtersOff")) applyNotes();
     invalidate();
   }
 
@@ -718,6 +799,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     if (!disposed) options.onContextLost?.();
   }, { signal: lifetime.signal });
   controls.addEventListener("start", () => {
+    preserveCamera = true;
     flight = null;
     hover(null);
     options.onInteract?.();
@@ -732,10 +814,27 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     renderer.setSize(width, height, false);
     aspect = width / height;
     inset = clamp(options.inset?.() ?? 0, 0, width * 0.6);
+    const room = state.dimensions ? options.dimensionInsets?.() : undefined;
+    top = room?.top ?? 0;
+    right = room?.right ?? 0;
+    bottom = room?.bottom ?? 0;
     shapeCameras();
   }
-  const observer = new ResizeObserver(() => {
+  let layoutKey = "";
+  function refreshLayout(force = false): void {
+    if (disposed) return;
     resize();
+    const key = [host.clientWidth, host.clientHeight, inset, top, right, bottom].join();
+    const changed = layoutKey !== "" && layoutKey !== key;
+    layoutKey = key;
+    if (state.dimensions && !preserveCamera && (changed || force)) {
+      fly(fitted(flight?.to ?? readPose(), fittedPart));
+    }
+    invalidate();
+  }
+  const observer = new ResizeObserver(() => {
+    if (disposed) return;
+    refreshLayout();
     // A new shape (rotated phone, fullscreen) deserves a new fit, also when it
     // is reached in many small steps.
     if (Math.abs(aspect / fittedAspect - 1) > 0.15) fly(fitted(flight?.to ?? readPose()));
@@ -745,7 +844,14 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
 
   const views = stageViews(definition);
   const startView = views.find((view) => view.id === (definition.view ?? "iso")) ?? views[0]!;
-  resize();
+  owned.add({ dispose() {
+    disposed = true;
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(hoverFrame);
+    observer.disconnect();
+    backdrop?.dispose();
+  } });
+  refreshLayout();
   applyBackdrop();
   placePieces(state.explode);
   applyModes();
@@ -753,31 +859,18 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
   writePose(fitted(anglesOf(startView.direction)));
   draw();
   observer.observe(host);
+  host.ownerDocument.fonts.addEventListener("loadingdone", () => refreshLayout(true), { signal: lifetime.signal });
 
   function dispose(): void {
     if (disposed) return;
     disposed = true;
     options.signal?.removeEventListener("abort", dispose);
-    lifetime.abort();
-    cancelAnimationFrame(frame);
-    cancelAnimationFrame(hoverFrame);
-    observer.disconnect();
-    controls.dispose();
-    disposeGeometry(model);
-    materials.dispose();
-    shadow.dispose();
-    grid.dispose();
-    for (const set of [dimensionSet, measureSet, planeOutline]) set.dispose();
+    cleanup();
     labels.dispose();
-    backdrop?.dispose();
-    environment.dispose();
-    key.shadow.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     renderer.domElement.remove();
   }
-  options.signal?.removeEventListener("abort", abort);
-  options.signal?.addEventListener("abort", dispose, { once: true });
 
   return {
     layers: index.layers,
@@ -794,22 +887,35 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
     },
     fit: (part) => fly(fitted(flight?.to ?? readPose(), part)),
     orbit(azimuth, elevation) {
+      preserveCamera = true;
       const pose = flight?.to ?? readPose();
       fly({ ...pose, azimuth: pose.azimuth + azimuth, elevation: clamp(pose.elevation + elevation, -1.57, 1.57) });
     },
     pan(x, y) {
+      preserveCamera = true;
       const pose = flight?.to ?? readPose();
       const move = new Vector3(x, y, 0).applyQuaternion(camera.quaternion).multiplyScalar(pose.height);
       fly({ ...pose, target: new Vector3(...pose.target).add(move).toArray() });
     },
     zoom(factor) {
+      preserveCamera = true;
       const pose = flight?.to ?? readPose();
       fly({ ...pose, height: clamp(pose.height * factor, span * 0.004, span * 12) });
     },
     camera: () => flight?.to ?? readPose(),
-    setCamera(pose) {
+    setCamera(pose, settings) {
       flight = null;
+      preserveCamera = true;
       writePose(pose);
+      if (settings?.fitIfOutside) {
+        // Keep even partial framing. Fit only if one camera plane excludes
+        // the entire visible box. Never translate or rescale the model.
+        fitClipping();
+        const projection = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        if (!new Frustum().setFromProjectionMatrix(projection).intersectsBox(visibleBounds())) {
+          writePose(fitted(pose));
+        }
+      }
       invalidate();
     },
     setWheelZoom(enabled) {
@@ -820,10 +926,7 @@ function assemble({ host, options, lifetime, abort, sources, renderer, labels }:
       measuring = enabled;
       if (!enabled) setMeasurePoints([]);
     },
-    layout() {
-      resize();
-      invalidate();
-    },
+    layout: () => refreshLayout(),
     capture() {
       draw();
       // Values and notes are HTML above the canvas; lines without them say nothing.

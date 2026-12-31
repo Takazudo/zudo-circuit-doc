@@ -59,6 +59,33 @@ stage.setState((state = { ...state, explode: 1 }));
 three.js version as this package, which pins it exactly (`0.187.0`): two copies of three.js do not
 recognise each other's objects. In TypeScript, add the matching `@types/three` as well.
 
+## Compare models and move a layer
+
+These features require the unreleased build. Existing version 1 definitions continue to work.
+Use `variants` in place of `src` or `definition` for two or more choices with unique IDs, labels and sources.
+
+```js
+mountModelStage(element, {
+  id: "lift",
+  variants: [
+    { id: "a", label: "A", src: "./a.stage.json" },
+    { id: "b", label: "B", src: "./b.stage.json" },
+  ],
+});
+```
+
+The viewer fetches only the active choice. It preserves framing across a common coordinate system,
+including a close-up showing only part of the model. If a camera plane excludes the entire visible
+bounding box, switching fits the new model at the same angle and projection. Links include the
+active scene ID even when the scene has no travel control.
+A scene can include `travel: { label: "Lift", layer: "tray", offset: [0, 32, 0] }` for independent
+movement in stage millimetres (+Y up, +Z front). Use HTTPS or localhost for SHA-256 checks.
+
+The MIT-licensed study uses original boxes only. From the repository root run
+`node packages/model-stage/scripts/build-stage-study.mjs` to regenerate the GLBs and hashed JSON
+under `doc/public/models/stage-study/`. A and A-Z represent the same lift in Y-up metres and Z-up
+millimetres. B adds a yellow flag.
+
 ## Build output
 
 `pnpm build` emits `lib/` and `standalone/`, not `dist/`: zfb's workspace-package staging prunes

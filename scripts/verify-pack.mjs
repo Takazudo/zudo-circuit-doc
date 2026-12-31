@@ -1215,12 +1215,18 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
       const manifest = await readFile(path.join(hostDir, relative), "utf8");
       assert(!manifest.includes(MODEL_STAGE_NAME), `${relative} names ${MODEL_STAGE_NAME}; this scenario must reach it through the runtime`);
     }
-    await copyDemoModel(root, path.join(hostDir, "doc", "public", "models"));
+    const files = await copyDemoModel(root, path.join(hostDir, "doc", "public", "models"));
+    // Scope each public asset to this throwaway consumer. Exercise the normal scanner.
+    const policy = path.join(hostDir, "circuit/publication/assets.json");
+    const manifest = JSON.parse(await readFile(policy, "utf8"));
+    for (const file of files) manifest.assets.push({ path: "models/" + file, reason: "Synthetic ModelStage test geometry and definitions." });
+    await writeFile(policy, JSON.stringify(manifest, null, 2));
     await writeFile(
       path.join(hostDir, "doc", "src", "content", "docs", "project", "model-stage-probe.mdx"),
-      '---\ntitle: Model stage probe\ndescription: Added by verify-pack.\nsidebar_position: 99\n---\n\n<ModelStage src="/models/demo-module.stage.json" id="probe" />\n',
+      '---\ntitle: Model stage probe\ndescription: Added by verify-pack.\nsidebar_position: 99\n---\n\n<ModelStage src="/models/demo-module.stage.json" id="probe" />\n\n<ModelStage id="compare" variants={[{ id: "a", label: "A", src: "/models/stage-study/a.stage.json" }, { id: "b", label: "B", src: "/models/stage-study/b.stage.json" }]} />\n',
     );
     await runHeavy("verify-pack:model-stage-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    await runHeavy("verify-pack:model-stage-site", PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
     const distDir = path.join(hostDir, "doc", "dist");
     const html = await readFile(path.join(distDir, "docs", "project", "model-stage-probe", "index.html"), "utf8");
     assert(/data-zfb-island=(?:"ModelStageIsland"|ModelStageIsland)(?:\s|>)/u.test(html), "the built page has no ModelStageIsland marker");

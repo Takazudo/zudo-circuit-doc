@@ -10,6 +10,7 @@ export type StageState = {
   readonly isolate: { readonly kind: "layer" | "part"; readonly id: string } | null;
   readonly hiddenParts: readonly string[];
   readonly filtersOff: readonly string[];
+  readonly travel?: { readonly scene: string; readonly mm: number };
   readonly explode: number;
   readonly section: StageSection | null;
   readonly shading: StageShading;
@@ -50,8 +51,10 @@ export type StageLook = Pick<StageState, "shading" | "projection" | "background"
  */
 export function applyScene(state: StageState, definition: StageDefinition, scene: StageScene, look: StageLook = initialState(definition)): StageState {
   const base = initialState(definition);
+  const { travel: previous, ...rest } = state;
   return {
-    ...state,
+    ...rest,
+    ...(scene.travel && { travel: { scene: scene.id, mm: scene.travel.initialMm ?? 0 } }),
     layers: scene.layers ?? {},
     isolate: scene.isolate === undefined ? null : { kind: "layer", id: scene.isolate },
     hiddenParts: [],
@@ -118,7 +121,7 @@ const FLAGS = ["grid", "shadow", "dimensions", "notes"] as const;
 const MODE_CODES: Readonly<Record<string, LayerMode>> = { s: "show", g: "ghost", h: "hide" };
 
 /** Only differences from the definition's own start are written. */
-export function encodeState(state: StageState, definition: StageDefinition, camera?: CameraPose): string {
+export function encodeState(state: StageState, definition: StageDefinition, camera?: CameraPose, scene?: string | null): string {
   const start = initialState(definition);
   const out: string[] = [];
   const put = (key: string, value: string): void => void out.push(`${key}:${value}`);
@@ -128,6 +131,8 @@ export function encodeState(state: StageState, definition: StageDefinition, came
   if (state.isolate !== null) put("isolate", `${state.isolate.kind}.${encodeURIComponent(state.isolate.id)}`);
   if (state.hiddenParts.length > 0) put("hidden", names(state.hiddenParts));
   if (state.filtersOff.join() !== start.filtersOff.join()) put("off", names(state.filtersOff));
+  if (scene && definition.scenes?.some((entry) => entry.id === scene)) put("scene", scene);
+  if (state.travel) put("travel", `${state.travel.scene},${state.travel.mm}`);
   if (state.explode > 0) put("explode", round(state.explode));
   if (state.section !== null) put("section", `${state.section.axis}${state.section.flip === true ? "-" : ""}${round(state.section.at)}`);
   if (state.shading !== start.shading) put("shading", state.shading);
@@ -135,14 +140,15 @@ export function encodeState(state: StageState, definition: StageDefinition, came
   if (state.background !== start.background) put("background", encodeURIComponent(state.background));
   for (const flag of FLAGS) if (state[flag] !== start[flag]) put(flag, state[flag] ? "1" : "0");
   if (state.selected !== null) put("selected", encodeURIComponent(state.selected));
-  if (camera !== undefined) put("camera", [...camera.target, camera.azimuth, camera.elevation, camera.height].map(round).join(","));
+  if (camera !== undefined) put("camera", [...camera.target, camera.azimuth, camera.elevation, camera.height].join(","));
   return out.join(";");
 }
 
 /** Unknown or damaged entries are ignored: an old link must still open. */
-export function decodeState(encoded: string, definition: StageDefinition): { readonly state: StageState; readonly camera?: CameraPose } {
+export function decodeState(encoded: string, definition: StageDefinition): { readonly state: StageState; readonly camera?: CameraPose; readonly scene?: string } {
   const next: { -readonly [K in keyof StageState]: StageState[K] } = { ...initialState(definition) };
   let camera: CameraPose | undefined;
+  let sceneId: string | undefined;
   for (const entry of encoded.split(";")) {
     const split = entry.indexOf(":");
     if (split < 1) continue;
@@ -165,6 +171,15 @@ export function decodeState(encoded: string, definition: StageDefinition): { rea
       }
       case "hidden": next.hiddenParts = names(); break;
       case "off": next.filtersOff = names(); break;
+      case "scene": sceneId = value; break;
+      case "travel": {
+        const [scene, saved, ...extra] = value.split(",");
+        const spec = definition.scenes?.find((entry) => entry.id === scene)?.travel;
+        const mm = Number(saved);
+        if (scene && spec && saved && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/iu.test(saved) && !extra.length &&
+            Number.isFinite(mm) && mm >= 0 && mm <= Math.hypot(...spec.offset)) next.travel = { scene, mm };
+        break;
+      }
       case "explode": next.explode = unit(value); break;
       case "section": {
         const found = /^([xyz])(-?)([\d.]+)$/u.exec(value);
@@ -186,7 +201,12 @@ export function decodeState(encoded: string, definition: StageDefinition): { rea
       }
     }
   }
-  return camera === undefined ? { state: next } : { state: next, camera };
+  // Only legacy links infer a scene from valid travel. If the range has
+  // shrunk, restore just the scene's initial distance, keeping the saved view.
+  const scene = definition.scenes?.find((entry) => entry.id === (sceneId ?? next.travel?.scene));
+  if (!scene?.travel) delete next.travel;
+  else if (next.travel?.scene !== scene.id) next.travel = { scene: scene.id, mm: scene.travel.initialMm ?? 0 };
+  return { state: next, ...(camera && { camera }), ...(scene && { scene: scene.id }) };
 }
 
 /** Drop what a link names but the model no longer has, or isolating it would fade everything. */

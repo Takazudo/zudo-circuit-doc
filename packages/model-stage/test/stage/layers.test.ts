@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { StageDefinition } from "../../src/stage/definition.ts";
-import { indexStage, type MeshIdentity } from "../../src/stage/layers.ts";
+import { indexStage, travelOffsets, type MeshIdentity } from "../../src/stage/layers.ts";
 
 const mesh = (path: string, material = "", source = "m"): MeshIdentity => ({ source, path: path.split("/"), material });
 const define = (rest: Partial<StageDefinition>): StageDefinition => ({ version: 1, title: "T", sources: [{ id: "m", url: "m.glb" }], ...rest });
@@ -46,4 +46,21 @@ describe("indexStage", () => {
     assert.equal(index.partOf(mesh("U1~body")), "U1");
     assert.deepEqual(index.filtersOf(mesh("U1~pin3")), ["pins"]);
   });
+});
+
+it("moves the parent and descendants once without accumulating or disturbing explode", () => {
+  const definition = define({
+    layers: [{ id: "tray", label: "Tray", explode: [2, 0, 0], layers: [
+      { id: "grip", label: "Grip", explode: [0, 0, 4] },
+    ] }, { id: "fixed", label: "Fixed" }],
+    scenes: [{ id: "go", label: "Go", travel: { label: "Travel", layer: "tray", offset: [0, -32, 0] } }],
+  });
+  const { layers } = indexStage(definition, []);
+  for (let cycle = 0; cycle < 100; cycle++) for (const mm of [0, 16, 32, 0]) {
+    const delta = travelOffsets(definition, layers, { scene: "go", mm });
+    assert.deepEqual(delta.get("tray"), [0, -mm, 0]);
+    assert.deepEqual(delta.get("grip"), delta.get("tray"));
+    assert.ok(!delta.has("fixed"));
+    assert.deepEqual(layers[1]?.explode, [2, 0, 4]);
+  }
 });

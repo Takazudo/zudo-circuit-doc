@@ -76,7 +76,6 @@ function standardMaterial(source: Material): MeshStandardMaterial {
     transparent: source.opacity < 1,
     side: source.side,
   });
-  source.dispose();
   return material;
 }
 
@@ -213,10 +212,7 @@ export class MaterialLibrary {
 
   dispose(): void {
     for (const material of this.looks.values()) material.dispose();
-    for (const material of this.bases.values()) {
-      for (const value of Object.values(material)) if ((value as { isTexture?: boolean } | null)?.isTexture === true) (value as { dispose(): void }).dispose();
-      material.dispose();
-    }
+    // Source and replacement bases, including shared maps, belong to the stage.
     for (const edges of [this.cutEdges, this.wholeEdges]) for (const material of Object.values(edges)) material.dispose();
   }
 }
