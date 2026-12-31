@@ -52,6 +52,23 @@ Browsers refuse module scripts from `file:` URLs. For a local try, run
 `mountModelStage` takes the [props of `<ModelStage>`](./show-a-model.mdx#props). If you leave `id` out,
 each viewer on the page gets its own.
 
+## Mount a comparison
+
+Use the complete standalone folder from the unreleased build for this example. The same
+[variant and link rules](./show-a-model.mdx#compare-variants) apply. Serve the files over HTTPS
+or localhost for digest verification.
+
+```js
+const comparison = mountModelStage(document.querySelector("#viewer"), {
+  id: "lift",
+  variants: [
+    { id: "a", label: "A", src: "./models/a.stage.json" },
+    { id: "b", label: "B", src: "./models/b.stage.json" },
+  ],
+});
+// Call comparison.dispose() when removing this page, even during loading.
+```
+
 ## Choose a theme
 
 The viewer follows the system's light or dark setting. To fix one, set `data-theme="light"` or

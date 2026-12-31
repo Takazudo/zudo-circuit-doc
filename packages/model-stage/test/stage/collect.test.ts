@@ -92,3 +92,45 @@ describe("finishes", () => {
     assert.equal(library.base(decal, "mask-green").transparent, false);
   });
 });
+
+it("disposes a late object with shared resources exactly once", async () => {
+  const { loadSource } = await import("../../src/stage/runtime/load.ts");
+  const abort = new AbortController();
+  const material = new MeshStandardMaterial({ map: new Texture() });
+  const mesh = new Mesh(new BoxGeometry(), material);
+  mesh.add(new Mesh(mesh.geometry, material));
+  const released: string[] = [];
+  material.addEventListener("dispose", () => released.push("material"));
+  material.map!.addEventListener("dispose", () => released.push("texture"));
+  mesh.geometry.addEventListener("dispose", () => released.push("geometry"));
+  let finish!: (mesh: Object3D) => void;
+  const pending = new Promise<Object3D>((resolve) => { finish = resolve; });
+  const load = loadSource({ id: "part" }, 0, abort.signal, { part: () => pending }, () => assert.fail());
+  abort.abort();
+  finish(mesh);
+  await assert.rejects(load, { name: "AbortError" });
+  assert.deepEqual(released.sort(), ["geometry", "material", "texture"]);
+});
+
+it("converts programmatic parent and child meshes once in either frame", async () => {
+  const { loadSource } = await import("../../src/stage/runtime/load.ts");
+  for (const up of ["y", "z"] as const) {
+    const parent = named("parent");
+    const child = named("child");
+    parent.add(child);
+    if (up === "y") {
+      parent.position.set(0.01, 0.03, -0.02);
+      child.position.set(0, 0.004, 0);
+    } else {
+      parent.position.set(10, 20, 30);
+      child.position.set(0, 0, 4);
+    }
+    const placed = await loadSource({ id: "tree", up, unit: up === "y" ? "m" : "mm" }, 0,
+      new AbortController().signal, { tree: () => parent }, () => assert.fail());
+    const found = collectMeshes(placed, "tree");
+    assert.deepEqual(found.map((entry) => entry.identity.path), [["parent"], ["parent", "child"]]);
+    for (const [i, entry] of found.entries()) {
+      assert.ok(new Vector3().setFromMatrixPosition(entry.world).distanceTo(new Vector3(10, 30 + 4 * i, -20)) < 1e-4);
+    }
+  }
+});

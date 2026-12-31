@@ -37,7 +37,7 @@ export function ToolButton({ icon, label, text = false, pressed, onClick }: {
   );
 }
 
-export function Slider({ label, value, onInput }: { readonly label: string; readonly value: ReadonlySignal<number>; readonly onInput: (value: number) => void }) {
+export function Slider({ label, value, onInput, maxMm }: { readonly maxMm?: number; readonly label: string; readonly value: ReadonlySignal<number>; readonly onInput: (value: number) => void }) {
   const ref: Ref<HTMLInputElement> = { current: null };
   getScope().effect(() => {
     const next = String(value.value);
@@ -49,13 +49,39 @@ export function Slider({ label, value, onInput }: { readonly label: string; read
       type="range"
       class="zcd-stage__slider"
       min="0"
-      max="1"
-      step="0.005"
+      max={String(maxMm ?? 1)}
+      step={maxMm === undefined ? "0.005" : "any"}
       value="0"
       aria-label={label}
-      aria-valuetext={computed(() => `${Math.round(value.value * 100)}%`)}
+      aria-valuetext={computed(() => maxMm === undefined ? `${Math.round(value.value * 100)}%` : distance(value.value))}
       on:input={(event) => onInput(Number(event.currentTarget.value))}
     />
+  );
+}
+
+const distance = (mm: number): string => `${Number(mm.toPrecision(6))} mm`;
+
+export function TravelBar({ stage }: Pick<ControlProps, "stage">) {
+  // Key by scene so dragging never replaces the focused input.
+  const active = computed(() => {
+    const move = stage.state.value.travel;
+    if (!stage.ready.value || !move) return [];
+    return stage.definition.value?.scenes?.filter((scene) => scene.id === move.scene && scene.travel) ?? [];
+  });
+  return (
+    <For each={active} by={(scene) => scene.id}>{(item) => {
+      const scene = item.value;
+      const spec = scene.travel!;
+      const value = computed(() => stage.state.value.travel?.mm ?? 0);
+      return (
+        <label class="zcd-stage__travel">
+          <span>{spec.label}</span>
+          <Slider label={spec.label} maxMm={Math.hypot(...spec.offset)} value={value}
+            onInput={(mm) => stage.update({ travel: { scene: scene.id, mm } })} />
+          <span>{computed(() => distance(value.value))}</span>
+        </label>
+      );
+    }}</For>
   );
 }
 
@@ -289,6 +315,10 @@ export function Toolbar({ stage, strings }: ControlProps) {
               <For each={views} by={(view) => view.id}>{(view) => (
                 <button type="button" class="zcd-stage__chip" on:click={() => stage.goTo(view.value.id)}>{computed(() => strings.views[view.value.id] ?? view.value.label)}</button>
               )}</For>
+            </div>
+            <div class="zcd-stage__view-list">
+              <button type="button" class="zcd-stage__chip" on:click={() => stage.zoom(0.8)}>{strings.zoomIn}</button>
+              <button type="button" class="zcd-stage__chip" on:click={() => stage.zoom(1.25)}>{strings.zoomOut}</button>
             </div>
             <Segmented label={strings.view} options={[["perspective", strings.perspective], ["orthographic", strings.orthographic]] as const} value={computed(() => state.value.projection)} onChange={(projection) => stage.update({ projection })} />
           </>

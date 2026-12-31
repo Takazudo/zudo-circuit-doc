@@ -212,6 +212,7 @@ default in this table.
 | `id` | [ID](#ids) | required | Unique among scenes. The page's `scene` prop names it |
 | `label` | string | required | Text of the button |
 | `view` | string | the definition's `view` | ID of a view |
+| `travel` | [travel](#scenes-travel) | none | Move a layer by a distance in millimetres (unreleased) |
 | `explode` | number | `0` | 0 to 1 |
 | `section` | [section](#scenes-section) | none | Cuts the model open |
 | `isolate` | string | none | ID of a layer. Everything outside it turns see-through |
@@ -222,6 +223,19 @@ default in this table.
 | `shading`, `projection`, `background` | string | the reader's choice, else the definition's | See [look](#look) |
 
 A scene's look ends with the scene. What the reader picks under **Display** and **View** stays.
+
+### Travel
+
+The optional `travel` object requires the unreleased viewer. Give it a nonempty `label`, the
+`layer` ID of a declared layer and an `offset` of three finite numbers. Its length must be finite
+and positive. The optional `initialMm` defaults to zero and must lie between zero and that length,
+inclusive. The slider moves the layer and all descendants once along this vector. Explode adds
+its own displacement. One scene can move one group along a straight line.
+
+Travel uses stage coordinates after source conversion. For example, the point `[10, 20, 30]` in
+Z-up millimetres and `[0.01, 0.03, -0.02]` in Y-up metres both land at `[10, 30, -20]` mm.
+Changing scenes restores the new scene's default. Moving clears measurement points. Part sizes
+and measured distances refer to the assembled model.
 
 ### Section
 

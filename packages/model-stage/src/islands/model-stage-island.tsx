@@ -5,15 +5,17 @@
 
 import { computed, For, getScope, Show, signal, type Ref } from "@takazudo/zfb/zudo-react";
 
-import type { StageDefinition } from "../stage/definition.ts";
+import type { StageDefinition, StageVariant } from "../stage/definition.ts";
 import { STANDARD_VIEWS } from "../stage/views.ts";
 import { StageController } from "./model-stage/controller.ts";
-import { Inspector, LayerPanel, SectionBar, Toolbar, ToolButton } from "./model-stage/controls.tsx";
+import { Inspector, LayerPanel, SectionBar, Toolbar, ToolButton, TravelBar } from "./model-stage/controls.tsx";
 import { Icon } from "./model-stage/icons.tsx";
 import { stageStrings } from "./model-stage/strings.ts";
 
 export type ModelStageIslandProps = {
   readonly id: string;
+  /** Mutually exclusive with src and definition. Only the chosen model loads. */
+  readonly variants?: readonly StageVariant[];
   /** A model file (`.glb`, `.stl`, `.wrl`) or a stage definition (`.json`). */
   readonly src?: string;
   readonly definition?: StageDefinition;
@@ -30,15 +32,14 @@ export type ModelStageIslandProps = {
 };
 
 const CUBE_FACES = STANDARD_VIEWS.filter((view) => view.id !== "iso").map((view) => view.id);
-const PANEL_MIN_WIDTH = 680;
-/** The panel and its margin, as styles.css draws them. */
-const PANEL_WIDTH = 256;
+const PANEL_MIN_REM = 42.5;
 
 export function ModelStageIsland(props: ModelStageIslandProps) {
   const strings = stageStrings(props.lang);
   const scope = getScope();
   const stage = new StageController(scope, {
     id: props.id,
+    variants: props.variants,
     src: props.src,
     definition: props.definition,
     title: props.title,
@@ -75,8 +76,8 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     return `${found.distance.toFixed(2)} mm  (X ${x}  Y ${y}  Z ${z})`;
   });
 
-  const start = (): void => {
-    if (hostRef.current !== null) void stage.load(hostRef.current).then(() => stage.setWheelZoom(isEngaged.value || isExpanded.value));
+  const start = (choice?: string): void => {
+    if (hostRef.current !== null) void stage.load(hostRef.current, choice);
   };
 
   scope.onActivate(() => {
@@ -86,8 +87,37 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     stage.onCamera = ({ azimuth, elevation }) => {
       if (cubeRef.current !== null) cubeRef.current.style.transform = `rotateX(${-elevation}rad) rotateY(${-azimuth}rad)`;
     };
-    isPanelOpen.value = root.clientWidth >= PANEL_MIN_WIDTH;
-    stage.inset = () => isPanelOpen.value && root.clientWidth >= PANEL_MIN_WIDTH ? PANEL_WIDTH : 0;
+    const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+    isPanelOpen.value = root.clientWidth >= PANEL_MIN_REM * rem();
+    stage.inset = () => {
+      if (!isPanelOpen.value || root.clientWidth <= 34 * rem()) return 0;
+      const panel = root.querySelector(".zcd-stage__panel");
+      return panel ? panel.getBoundingClientRect().right - host.getBoundingClientRect().left : 16 * rem();
+    };
+    const body = host.parentElement!;
+    stage.dimensionInsets = () => {
+      const rect = host.getBoundingClientRect();
+      const box = (name: string) => body.querySelector(".zcd-stage__" + name)?.getBoundingClientRect();
+      const panel = box("panel");
+      const inspector = box("inspector");
+      const section = box("section-bar");
+      const cube = box("compass");
+      const narrow = root.clientWidth <= 34 * rem();
+      const top = cube ? cube.bottom - rect.top + rem() : 0;
+      const lowerInspector = narrow || (panel && root.clientWidth <= 46 * rem());
+      const right = inspector && !lowerInspector ? rect.right - inspector.left : 0;
+      let bottom = section ? rect.bottom - section.top : 0;
+      if (narrow && panel) bottom = Math.max(bottom, rect.bottom - panel.top);
+      if (lowerInspector && inspector) bottom = Math.max(bottom, rect.bottom - inspector.top);
+      return { top, right, bottom };
+    };
+    const sizes = new ResizeObserver(() => stage.layout());
+    const controls = new MutationObserver(() => {
+      sizes.disconnect();
+      for (const control of body.querySelectorAll(".zcd-stage__panel,.zcd-stage__inspector,.zcd-stage__section-bar,.zcd-stage__compass")) sizes.observe(control);
+      stage.layout();
+    });
+    controls.observe(body, { childList: true });
     const themes = new MutationObserver(() => stage.syncTheme());
     themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const system = matchMedia("(prefers-color-scheme: dark)");
@@ -113,6 +143,8 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     return () => {
       arrival.disconnect();
       themes.disconnect();
+      controls.disconnect();
+      sizes.disconnect();
       system.removeEventListener("change", onSystem);
       document.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("fullscreenchange", onFullscreen);
@@ -122,7 +154,9 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
     void isPanelOpen.value;
     stage.layout();
   });
-  scope.effect(() => stage.setWheelZoom(isEngaged.value || isExpanded.value));
+  scope.effect(() => {
+    if (stage.ready.value) stage.setWheelZoom(isEngaged.value || isExpanded.value);
+  });
 
   const toggleFullscreen = async (): Promise<void> => {
     const root = rootRef.current;
@@ -192,6 +226,16 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
           </button>
         )}</Show>
       </div>
+      <Show when={computed(() => stage.variant.value !== null)}>{() => (
+        <div class="zcd-stage__choices" role="group" aria-label={strings.variants}>
+          {props.variants?.map(({ id, label }) => (
+            <button key={id} type="button" class="zcd-stage__chip"
+              aria-pressed={computed(() => stage.variant.value === id ? "true" : "false")}
+              on:click={() => { if (stage.variant.value !== id || !stage.ready.value) start(id); }}>{label}</button>
+          ))}
+        </div>
+      )}</Show>
+      <TravelBar stage={stage} />
       <div class="zcd-stage__body">
         <div
           ref={hostRef}
@@ -220,7 +264,7 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
         <Show when={showCover}>{() => (
           <div class="zcd-stage__cover">
             <p>{coverText}</p>
-            <Show when={canStart}>{() => <button type="button" class="zcd-stage__start" on:click={start}>{computed(() => stage.phase.value === "idle" ? strings.load : strings.retry)}</button>}</Show>
+            <Show when={canStart}>{() => <button type="button" class="zcd-stage__start" on:click={() => start()}>{computed(() => stage.phase.value === "idle" ? strings.load : strings.retry)}</button>}</Show>
             {props.src !== undefined && !/\.json(?:[?#]|$)/u.test(props.src) && <a href={props.src}>{strings.openModel}</a>}
           </div>
         )}</Show>

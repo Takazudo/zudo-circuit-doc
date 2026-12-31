@@ -8,12 +8,13 @@ import { pathToFileURL } from "node:url";
 
 import { assert } from "./verify-helpers.mjs";
 
-const DEMO_FILES = ["demo-module.glb", "demo-module.stage.json"];
+const DEMO_FILES = ["demo-module.glb", "demo-module.stage.json", "stage-study/a.stage.json", "stage-study/b.stage.json", "stage-study/a.glb", "stage-study/b.glb"];
 
 /** A stage definition and its model, copied from this repository's docs site. */
 export async function copyDemoModel(root, destination) {
-  await mkdir(destination, { recursive: true });
+  await mkdir(path.join(destination, "stage-study"), { recursive: true });
   for (const name of DEMO_FILES) await cp(path.join(root, "doc", "public", "models", name), path.join(destination, name));
+  return DEMO_FILES;
 }
 
 async function withPage(root, chromeBin, siteDir, body) {
@@ -46,15 +47,56 @@ export async function findChrome(root) {
   return findChromeBinary(undefined, process.env);
 }
 
+/** Check the real WebGL context immediately after a render, before buffer discard. */
+async function checkComparison(page, selector) {
+  await page.evaluate(`window.viewer = document.querySelector("${selector}"); void viewer.scrollIntoView()`);
+  await page.waitFor(`viewer.dataset.stagePhase === "ready"`);
+  assert(await page.evaluate(`!performance.getEntriesByType('resource').some(r => r.name.includes('/stage-study/b.'))`), "inactive B was fetched");
+  await page.evaluate(`(() => {
+    window.choice = id => [...viewer.querySelectorAll(".zcd-stage__choices button")].find(button => button.textContent === id).click();
+    window.range = () => viewer.querySelector(".zcd-stage__travel input");
+    window.move = mm => { range().value = String(mm); range().dispatchEvent(new Event("input", { bubbles: true })); };
+    window.before = viewer.querySelector("canvas").getContext("webgl2");
+    move(16);
+  })()`);
+  await page.waitFor(`range()?.getAttribute("aria-valuetext") === "16 mm"`);
+  await page.evaluate(`choice("B"); choice("A"); choice("B")`);
+  await page.waitFor(`viewer.dataset.stagePhase === "ready" && viewer.querySelector('.zcd-stage__choices [aria-pressed="true"]')?.textContent === "B"`);
+  assert(await page.evaluate(`before.isContextLost() && viewer.querySelectorAll("canvas").length === 1 && range().value === "0"`), "stale context or travel");
+  const drawn = await page.evaluate(`(async () => {
+    const gl = viewer.querySelector("canvas").getContext("webgl2");
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    const pixels = new Uint8Array(w * h * 4);
+    move(32);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+      move(16);
+      requestAnimationFrame(() => {
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        resolve();
+      });
+    })));
+    let teal = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i+1] > pixels[i] + 35 && pixels[i+2] > pixels[i] + 25) teal++;
+    return teal;
+  })()`);
+  assert(drawn > 50, "no teal pixels from the lift");
+  await page.evaluate(`viewer.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`);
+  await page.waitFor(`viewer.dataset.stagePhase === "error" && !viewer.querySelector("canvas")`);
+  await page.evaluate(`viewer.querySelector(".zcd-stage__start").click()`);
+  await page.waitFor(`viewer.dataset.stagePhase === "ready"`);
+  assert(await page.evaluate(`__problems.length === 0`), "unexpected comparison console errors");
+}
+
 /** The built page's island hydrates and draws the model. */
 export async function checkHydratedStage({ root, chromeBin, distDir, pathname }) {
   await withPage(root, chromeBin, distDir, async (page) => {
     await page.open(pathname);
     await page.evaluate(`document.querySelector(".zcd-stage").scrollIntoView()`);
     await page.waitFor(`["ready", "error", "unavailable"].includes(document.querySelector(".zcd-stage").dataset.stagePhase)`);
+    await checkComparison(page, "#compare");
     const found = await page.evaluate(`({
       phase: document.querySelector(".zcd-stage").dataset.stagePhase,
-      canvases: document.querySelectorAll(".zcd-stage canvas").length,
+      canvases: document.querySelectorAll("#probe canvas").length,
       layout: getComputedStyle(document.querySelector(".zcd-stage")).display,
       problems: window.__problems,
     })`);
@@ -84,9 +126,13 @@ export async function checkStandalone({ root, chromeBin, standaloneDir, siteDir 
     await page.evaluate(`(() => {
       const props = { src: "models/demo-module.stage.json", height: "20rem" };
       window.first = mountModelStage(document.querySelector("#first"), props);
-      window.second = mountModelStage(document.querySelector("#second"), props);
+      window.second = mountModelStage(document.querySelector("#second"), { lang: "ja", height: "20rem", variants: [
+        { id: "a", label: "A", src: "models/stage-study/a.stage.json" },
+        { id: "b", label: "B", src: "models/stage-study/b.stage.json" },
+      ] });
     })()`);
     await page.waitFor(`document.querySelectorAll('[data-stage-phase="ready"]').length === 2`);
+    await checkComparison(page, "#second .zcd-stage");
     const ids = await page.evaluate(`[...document.querySelectorAll(".zcd-stage")].map((stage) => stage.id)`);
     assert(new Set(ids).size === 2, `two viewers share an id: ${JSON.stringify(ids)}`);
     assert(await page.evaluate(`(() => { try { mountModelStage(document.querySelector("#first"), { src: "x.glb" }); return false; } catch { return true; } })()`), "a second mount on a live element was accepted");

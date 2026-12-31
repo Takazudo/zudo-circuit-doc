@@ -1,6 +1,6 @@
 import { batch, computed, signal, type Scope, type ReadonlySignal, type Signal } from "@takazudo/zfb/zudo-react";
 
-import { definitionForModel, parseStageDefinition, type LayerMode, type StageDefinition } from "../../stage/definition.ts";
+import { definitionForModel, parseStageDefinition, validateVariants, type StageVariant, type LayerMode, type StageDefinition } from "../../stage/definition.ts";
 import type { LayerNode } from "../../stage/layers.ts";
 import type { Stage, StageMeasurement, StageOptions, StagePart } from "../../stage/runtime/create-stage.ts";
 import { applyScene, decodeState, dropUnknown, encodeState, initialState, layerMode, type StageLook, type StageState } from "../../stage/state.ts";
@@ -11,6 +11,7 @@ export type StagePhase = "no-js" | "idle" | "loading" | "ready" | "error" | "una
 
 export type StageControllerOptions = {
   readonly id: string;
+  readonly variants?: readonly StageVariant[];
   readonly src: string | undefined;
   readonly definition: StageDefinition | undefined;
   readonly title: string | undefined;
@@ -26,6 +27,7 @@ const lookOf = ({ shading, projection, background }: StageLook): StageLook => ({
 
 /** Signals the controls bind to, and the only code that talks to the engine. */
 export class StageController {
+  readonly variant = signal<string | null>(null);
   readonly phase: Signal<StagePhase> = signal<StagePhase>("no-js");
   readonly progress = signal<number | null>(null);
   readonly problem = signal("");
@@ -41,16 +43,21 @@ export class StageController {
   readonly selectedPart: ReadonlySignal<StagePart | null>;
   onCamera: (pose: CameraPose) => void = () => {};
   inset: () => number = () => 0;
+  dimensionInsets: StageOptions["dimensionInsets"];
 
   private stage: Stage | null = null;
   private start: { readonly state: StageState; readonly scene: string | null; readonly look: StageLook } | null = null;
   /** The look outside scenes: the page's own, then whatever the reader picks. */
   private look: StageLook | null = null;
   private attempt: AbortController | null = null;
+  // Keep the last good framing through any number of pending or failed choices.
+  private transfer: { pose: CameraPose; scene: string | null; projection: StageLook["projection"] } | null = null;
+  private closed = false;
   private noticeTimer = 0;
   private readonly options: StageControllerOptions;
 
   constructor(scope: Scope, options: StageControllerOptions) {
+    validateVariants(options);
     this.options = options;
     const inline = options.definition ?? null;
     this.definition = signal(inline);
@@ -58,42 +65,76 @@ export class StageController {
     this.ready = computed(() => this.phase.value === "ready");
     this.selectedPart = computed(() => this.parts.value.find((part) => part.id === this.state.value.selected) ?? null);
     scope.onCleanup(() => {
-      clearTimeout(this.noticeTimer);
+      this.closed = true;
       this.release();
     });
   }
 
   private release(): void {
+    clearTimeout(this.noticeTimer);
+    this.notice.value = "";
     this.attempt?.abort();
     this.attempt = null;
     this.stage?.dispose();
     this.stage = null;
   }
 
-  async load(host: HTMLElement): Promise<void> {
+  private get variantKey(): string {
+    return `variant-${this.options.id}`;
+  }
+
+  async load(host: HTMLElement, choice?: string): Promise<void> {
+    if (this.closed) return;
+    const { variants, strings } = this.options;
+    const params = new URL(location.href).searchParams;
+    const id = choice ?? this.variant.value ?? params.get(this.variantKey) ?? variants?.[0]?.id;
+    const variant = variants?.find((item) => item.id === id);
+    const switching = choice !== undefined && choice !== this.variant.value;
+    if (this.stage !== null) {
+      this.transfer = { pose: this.stage.camera(), scene: this.scene.value ?? this.state.value.travel?.scene ?? null, projection: this.state.value.projection };
+    }
     this.release();
     const attempt = new AbortController();
     this.attempt = attempt;
+    const current = () => this.attempt === attempt && !attempt.signal.aborted;
     batch(() => {
       this.phase.value = "loading";
+      if (variants !== undefined) this.variant.value = id ?? null;
+      this.measurement.value = null;
+      if (switching) {
+        this.start = this.look = null;
+        this.measuring.value = false;
+        this.parts.value = [];
+        this.layers.value = [];
+        this.definition.value = null;
+        this.scene.value = null;
+        this.state.value = initialState(definitionForModel("", ""));
+      }
       this.progress.value = null;
       this.problem.value = "";
     });
     try {
+      if (variants && !variant) {
+        this.fail("error", strings.unknownVariant);
+        return;
+      }
       if (!hasWebgl()) {
         this.fail("unavailable", this.options.strings.noWebgl);
         return;
       }
-      const [definition, { createStage }] = await Promise.all([this.resolveDefinition(attempt.signal), import("../../stage/runtime/create-stage.ts")]);
+      const [definition, { createStage }] = await Promise.all([this.resolveDefinition(attempt.signal, variant?.src ?? this.options.src), import("../../stage/runtime/create-stage.ts")]);
       attempt.signal.throwIfAborted();
-      const linked = new URL(location.href).searchParams.get(this.linkKey);
-      const scene = definition.scenes?.find((entry) => entry.id === this.options.scene) ?? (this.options.scene === undefined ? definition.scenes?.[0] : undefined);
+      const transfer = this.transfer;
+      const linked = transfer === null && (variants === undefined || id === (params.get(this.variantKey) ?? variants[0]!.id)) ? params.get(this.linkKey) : null;
+      const scene = definition.scenes?.find((entry) => entry.id === this.options.scene) ?? (this.options.scene === undefined || variants !== undefined ? definition.scenes?.[0] : undefined);
       const base = initialState(this.options.background === undefined ? definition : { ...definition, background: this.options.background });
       const start = { state: scene === undefined ? base : applyScene(base, definition, scene, base), scene: scene?.id ?? null, look: lookOf(base) };
       const restored = linked === null ? null : decodeState(linked, definition);
       // A retry keeps what the reader had arranged.
       const isFirst = this.start === null;
-      const wanted = isFirst ? restored?.state ?? start.state : this.state.value;
+      const matching = definition.scenes?.find((entry) => entry.id === transfer?.scene);
+      const target = matching ? applyScene(base, definition, matching, base) : start.state;
+      const wanted = !isFirst ? this.state.value : transfer === null ? restored?.state ?? start.state : { ...target, projection: transfer.projection };
       const options: StageOptions = {
         definition: scene?.view === undefined ? definition : { ...definition, view: scene.view },
         state: wanted,
@@ -101,11 +142,14 @@ export class StageController {
         signal: attempt.signal,
         reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
         inset: () => this.inset(),
-        onProgress: ({ loaded, total }) => { this.progress.value = total > 0 ? Math.min(loaded / total, 1) : null; },
-        onPick: (part) => this.select(part),
-        onCamera: (pose) => this.onCamera(pose),
-        onMeasure: (measurement) => { this.measurement.value = measurement; },
+        dimensionInsets: this.dimensionInsets,
+        onProgress: ({ loaded, total }) => { if (current()) this.progress.value = total > 0 ? Math.min(loaded / total, 1) : null; },
+        onPick: (part) => { if (current()) this.select(part); },
+        onCamera: (pose) => { if (current()) this.onCamera(pose); },
+        onMeasure: (measurement) => { if (current()) this.measurement.value = measurement; },
         onContextLost: () => {
+          if (!current()) return;
+          if (this.stage) this.transfer = { pose: this.stage.camera(), scene: this.scene.value, projection: this.state.value.projection };
           this.release();
           this.fail("error", this.options.strings.contextLost);
         },
@@ -117,8 +161,10 @@ export class StageController {
       }
       const state = dropUnknown(wanted, stage.layers, stage.parts);
       if (state !== wanted) stage.setState(state);
-      if (isFirst && restored?.camera !== undefined) stage.setCamera(restored.camera);
       this.stage = stage;
+      const pose = transfer?.pose ?? restored?.camera;
+      if (pose !== undefined) stage.setCamera(pose);
+      this.transfer = null;
       this.start = start;
       this.look ??= start.look;
       stage.setMeasuring(this.measuring.value);
@@ -128,7 +174,7 @@ export class StageController {
       batch(() => {
         this.definition.value = definition;
         this.state.value = state;
-        if (isFirst) this.scene.value = restored === null ? start.scene : null;
+        if (isFirst) this.scene.value = restored === null ? matching?.id ?? start.scene : restored.state.travel?.scene ?? null;
         this.layers.value = stage.layers.filter((layer) => used.has(layer.id));
         this.parts.value = stage.parts;
         this.phase.value = "ready";
@@ -137,7 +183,7 @@ export class StageController {
       if (attempt.signal.aborted) return;
       console.error("[ModelStage]", error);
       this.release();
-      this.fail("error", this.options.strings.failed);
+      this.fail("error", variant ? `${variant.label} — ${strings.failed}` : strings.failed);
     }
   }
 
@@ -148,8 +194,8 @@ export class StageController {
     });
   }
 
-  private async resolveDefinition(abort: AbortSignal): Promise<StageDefinition> {
-    const { definition, src, title } = this.options;
+  private async resolveDefinition(abort: AbortSignal, src: string | undefined): Promise<StageDefinition> {
+    const { definition, title } = this.options;
     if (definition !== undefined) return parseStageDefinition(definition);
     if (src === undefined) throw new Error('ModelStage needs "src" or "definition"');
     if (!/\.json(?:[?#]|$)/u.test(src)) return definitionForModel(src, title ?? "");
@@ -261,28 +307,39 @@ export class StageController {
   async copyLink(): Promise<void> {
     const definition = this.definition.value;
     if (this.stage === null || definition === null) return;
+    const attempt = this.attempt;
     const encoded = encodeURIComponent(encodeState(this.state.value, definition, this.stage.camera()))
       .replace(/%(?:3A|3B|2C)/gu, decodeURIComponent);
     const url = new URL(location.href);
     url.searchParams.delete(this.linkKey);
+    if (this.variant.value !== null) url.searchParams.set(this.variantKey, this.variant.value);
     url.hash = this.options.id;
     url.search = `${url.search === "" ? "?" : `${url.search}&`}${this.linkKey}=${encoded}`;
     try {
       await navigator.clipboard.writeText(url.href);
-      this.notify(this.options.strings.copied);
+      if (this.attempt === attempt) this.notify(this.options.strings.copied);
     } catch {
-      this.notify(this.options.strings.copyFailed);
+      if (this.attempt === attempt) this.notify(this.options.strings.copyFailed);
     }
   }
 
   async saveImage(): Promise<void> {
     if (this.stage === null) return;
-    const url = URL.createObjectURL(await this.stage.capture());
+    const attempt = this.attempt;
+    const blob = await this.stage.capture();
+    if (attempt !== this.attempt) return;
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = `${this.options.id}.png`;
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const revoke = () => {
+      clearTimeout(timer);
+      attempt?.signal.removeEventListener("abort", revoke);
+      URL.revokeObjectURL(url);
+    };
+    const timer = setTimeout(revoke, 10_000);
+    attempt?.signal.addEventListener("abort", revoke, { once: true });
   }
 
   notify(message: string): void {

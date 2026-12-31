@@ -159,6 +159,22 @@ orange knob.
 
 You can open [the complete file](/models/demo-tutorial.stage.json) to compare it with yours.
 
+## Move one layer
+
+In the [lift example](/models/stage-study/a.stage.json), the tray and handle belong to the **Lift**
+layer. In the unreleased viewer, this scene adds an independent 32 mm vertical slider.
+
+```json
+{
+  "id": "slide",
+  "label": "Lift",
+  "travel": { "label": "Lift height", "layer": "lift", "offset": [0, 32, 0] }
+}
+```
+
+Set `initialMm` inside `travel` to `16` to start halfway up. To move toward the back instead, use
+`[0, 0, -32]`. Anchor notes to a part so that they follow it.
+
 ## If something looks wrong
 
 | What you see | What to check |

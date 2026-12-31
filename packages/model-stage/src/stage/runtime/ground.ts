@@ -10,7 +10,6 @@ import {
   SRGBColorSpace,
   WebGLRenderTarget,
   type Box3,
-  type Object3D,
   type Plane,
   type Scene,
   type Texture,
@@ -212,8 +211,4 @@ export function backdropTexture(backdrop: StageBackdrop): Texture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
-}
-
-export function disposeGeometry(root: Object3D): void {
-  root.traverse((object) => (object as { geometry?: { dispose(): void } }).geometry?.dispose());
 }

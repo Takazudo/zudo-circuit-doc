@@ -89,6 +89,28 @@
   white-space: nowrap;
 }
 
+.zcd-stage__choices,
+.zcd-stage__travel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.25rem 0.5rem;
+  gap: 0.5rem;
+  border-block-end: 1px solid var(--zcd-stage-line);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.zcd-stage__choices .zcd-stage__chip {
+  white-space: normal;
+  max-width: 100%;
+}
+
+.zcd-stage__travel span:last-child {
+  min-width: 6ch;
+  text-align: end;
+}
+
 .zcd-stage__scenes {
   display: flex;
   gap: 0.25rem;
@@ -634,6 +656,11 @@
 }
 
 @container zcd-stage (max-width: 46rem) {
+  .zcd-stage__panel ~ .zcd-stage__inspector {
+    inset: auto 0.5rem 0.5rem auto;
+    max-height: 35%;
+  }
+
   .zcd-stage__toolbar .zcd-stage__button-text {
     display: none;
   }
@@ -657,8 +684,22 @@
     max-height: 60%;
   }
 
+  .zcd-stage__panel ~ .zcd-stage__inspector {
+    inset-inline: 0.5rem;
+    max-height: 25%;
+  }
+
+  .zcd-stage__panel:has(~ .zcd-stage__inspector) {
+    max-height: 25%;
+    inset-block-end: calc(25% + 1rem);
+  }
+
   .zcd-stage__body:has(.zcd-stage__section-bar) > :is(.zcd-stage__panel, .zcd-stage__inspector) {
     inset-block-end: 4.25rem;
+  }
+
+  .zcd-stage__body:has(.zcd-stage__section-bar) > .zcd-stage__panel:has(~ .zcd-stage__inspector) {
+    inset-block-end: calc(25% + 4.75rem);
   }
 
   /* Anchored to the toolbar, so a button near the edge cannot push it out. */
@@ -698,9 +739,11 @@
     height: 2.75rem;
   }
 
+  .zcd-stage__slider,
   .zcd-stage__chip,
   .zcd-stage__segment,
   .zcd-stage__name {
+    min-width: 2.75rem;
     min-height: 2.75rem;
   }
 }

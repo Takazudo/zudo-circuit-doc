@@ -88,3 +88,17 @@ describe("scenes and links", () => {
     assert.deepEqual(decodeState("layers:case.x;section:q9;explode:NaN;camera:1,2;shading:neon;background:javascript;%%%", definition), { state: { ...start, layers: {} } });
   });
 });
+
+it("resets travel on scene changes and drops only malformed travel in shared views", () => {
+  const scene = { id: "slide", label: "Slide", travel: { label: "Move", layer: "case", offset: [0, -32, 0], initialMm: 16 } } as const;
+  const withTravel = { ...definition, scenes: [scene] };
+  const first = applyScene(start, withTravel, scene);
+  assert.deepEqual(first.travel, { scene: "slide", mm: 16 });
+  const moved = { ...first, selected: "U1", explode: 0.5, travel: { scene: "slide", mm: 17.123456789 } };
+  assert.deepEqual(decodeState(encodeState(moved, withTravel), withTravel).state, moved);
+  assert.deepEqual(applyScene(moved, withTravel, scene), first);
+  assert.deepEqual(applyScene(moved, withTravel, { id: "still", label: "Still" }), start);
+  for (const bad of ["slide,33", "slide,-1", "slide,", "slide,NaN", "slide,1,", "other,12", "slide,0x1", "slide,Infinity"]) {
+    assert.deepEqual(decodeState("explode:0.5;travel:" + bad + ";selected:U1", withTravel).state, { ...start, explode: 0.5, selected: "U1" });
+  }
+});

@@ -83,6 +83,7 @@ for a URL and back.
 | `objects` | Pass three.js objects that you built. See [generated geometry](#show-generated-geometry) |
 | `signal` | Cancel loading, or remove the stage, with an `AbortSignal` |
 | `reducedMotion` | Turn off animated moves |
+| `dimensionInsets` | Return `{ top, right, bottom }` in CSS pixels for controls around a dimension fit (unreleased) |
 | `inset` | Return the width in pixels that your own panel covers on the left |
 | `onProgress` | Show download progress, as `loaded` and `total` bytes. `total` is `0` while unknown |
 | `onPick` | React to a click on a part, or on empty space (`null`) |
@@ -108,6 +109,27 @@ The stage that it resolves to has these members:
 | `capture()` | Returns the current picture as a PNG `Blob` |
 | `renderCount()` | Counts drawn frames, for tests |
 | `dispose()` | Releases the WebGL context and removes the canvas |
+
+## Move a group or switch models
+
+With the unreleased engine, apply a travel scene before setting the distance. For the lift study
+the following moves the tray halfway up.
+
+```ts
+const slide = definition.scenes?.find((scene) => scene.id === "slide");
+if (slide?.travel) {
+  state = applyScene(state, definition, slide);
+  state = { ...state, travel: { scene: slide.id, mm: 16 } };
+  stage.setState(state);
+}
+```
+
+Import `applyScene` from the package root. `encodeState` and `decodeState` preserve the scene ID and
+distance. The engine draws one definition at a time. For a custom switcher, save `stage.camera()`
+and the projection, abort the old request and dispose the old stage. Create a fresh stage with the
+new definition, matching projection and its own objects, then restore the pose with `setCamera`.
+Discard and dispose any late result. The engine takes ownership of supplied geometry, materials
+and textures. Resolve relative URLs against the JSON URL before calling the engine.
 
 ## Show generated geometry
 

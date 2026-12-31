@@ -58,12 +58,13 @@ every restricted extension.
 
 ## Props
 
-Set either `src` or `definition`. Everything else is optional.
+Set `src` or `definition`, or use `variants` on its own.
 
 | Prop | Default | Meaning |
 | --- | --- | --- |
 | `src` | none | A model file, or a stage definition ending in `.json` |
 | `definition` | none | A [stage definition](./stage-definition.mdx) written in the page. It wins over `src` |
+| `variants` | none | [Two or more choices](#compare-variants), each with `id`, `label` and `src` (unreleased) |
 | `title` | the definition's | Shown above the view |
 | `id` | `model-stage` | Names the view in shared links, and must be unique on the page |
 | `height` | `36rem` | Any CSS length. The view is never shorter than `16rem` or taller than 78% of the window |
@@ -89,6 +90,40 @@ Give each viewer its own `id`. Shared links use it to find the right one.
 
 `load="click"` suits large files and pages with many models. The reader sees a **Load 3D view** button,
 and nothing downloads before they press it.
+
+## Compare variants
+
+The comparison and travel controls require an unreleased ModelStage build. The published 0.2.0
+viewer lacks them. Existing single-model pages and version 1 files need no changes. To migrate,
+replace the single source with two or more choices, each with a unique
+[ID](./stage-definition.mdx#ids), a nonempty label and a model or JSON URL.
+
+```mdx
+<ModelStage
+  id="lift"
+  title="Lift study"
+  variants={[
+    { id: "a", label: "A", src: "/models/stage-study/a.stage.json" },
+    { id: "b", label: "B", src: "/models/stage-study/b.stage.json" },
+  ]}
+/>
+```
+
+Place each model beside its JSON file. For Circuit Doc, list every public file individually and
+keep source digests in the external JSON. An inline hash can trigger the evidence scan
+([#214](https://github.com/Takazudo/zudo-circuit-doc/issues/214)). Keep private inputs out of the site.
+Serve hashed sources over HTTPS or localhost.
+
+Only the chosen model loads. Switching cancels pending work and removes the previous view. If a
+load fails, retry it or choose another model. Use Tab and Enter or Space to change choices.
+Export both models in a common frame. The viewer preserves camera target, angles, height and
+projection without aligning bounds. It opens the matching scene ID or the new model's start scene.
+Selection, visibility and travel start from that scene. Use **Fit** if the new model is outside
+the view.
+
+**Copy link** adds `variant-lift` for the choice and `stage-lift` for the camera and state, including
+travel. Other viewers use their own IDs. Without a choice the first model opens. An unknown choice
+asks the reader to select one.
 
 ## Supported files
 

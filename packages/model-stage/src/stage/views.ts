@@ -78,6 +78,11 @@ export function fitHeight(
   aspect: number,
   projection: "perspective" | "orthographic",
   verticalFovDegrees: number,
+  // Coordinates relative to the target, with space reserved for a label in CSS pixels.
+  overlay?: {
+    width: number; height: number; canvasHeight: number;
+    points: readonly { offset: Vec3; width: number; height: number }[];
+  },
 ): number {
   const toward = directionOf(angles);
   const right: Vec3 = [Math.cos(angles.azimuth), 0, -Math.sin(angles.azimuth)];
@@ -98,6 +103,16 @@ export function fitHeight(
     const extent = Math.max(Math.abs(dot(corner, up)), Math.abs(dot(corner, right)) / Math.max(aspect, 1e-3));
     half = Math.max(half, extent);
     distance = Math.max(distance, dot(corner, toward) + extent / tan);
+  }
+  if (overlay) {
+    for (const { offset, width, height } of overlay.points) {
+      const extent = overlay.canvasHeight * Math.max(
+        Math.abs(dot(offset, up)) / Math.max(overlay.height - height, 1),
+        Math.abs(dot(offset, right)) / Math.max(overlay.width - width, 1),
+      );
+      half = Math.max(half, extent);
+      distance = Math.max(distance, dot(offset, toward) + extent / tan);
+    }
   }
   return projection === "orthographic" ? half * 2 : distance * tan * 2;
 }

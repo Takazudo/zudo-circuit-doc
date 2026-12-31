@@ -47,3 +47,18 @@ describe("patterns and sources", () => {
     assert.equal(definitionForModel("a.wrl", "A").sources.length, 1);
   });
 });
+
+it("validates the exact scene travel field", () => {
+  const move = { label: "Move", layer: "tray", offset: [-32, 0, 0] };
+  const read = (travel: unknown) => parseStageDefinition({ ...base, layers: [{ id: "tray", label: "Tray" }], scenes: [{ id: "go", label: "Go", travel }] });
+  for (const [key, values] of Object.entries({
+    layer: ["other", undefined, 0], offset: [[], [NaN, 1, 1], [0, 0, 0], [Infinity, 0, 0], [Number.MAX_VALUE, Number.MAX_VALUE, 0], undefined],
+    initialMm: [-1, 33, "1", NaN, Infinity, null], label: [" ", null],
+  })) {
+    for (const value of values) assert.throws(() => read({ ...move, [key]: value }), (error) =>
+      error instanceof StageDefinitionError && error.message.includes("scenes[0].travel." + key));
+  }
+  assert.throws(() => read(null), /travel must be an object/u);
+  assert.equal(read({ ...move, initialMm: 32 }).scenes?.[0]?.travel?.initialMm, 32);
+  assert.deepEqual(sourcePlacement({ id: "m", format: "stl" }), { millimetres: 1, up: "z" });
+});

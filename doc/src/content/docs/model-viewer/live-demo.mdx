@@ -95,6 +95,21 @@ the page shows a model file directly, a link to that file remains too.
 If a download fails or the browser drops the 3D view to save memory, the viewer says so and offers
 **Try again**.
 
+## Compare two lifts
+
+This second viewer uses an unreleased build of ModelStage. Both lifts are original boxes in the
+same coordinate frame. Turn the model, then choose **B** to see a yellow flag on the tray. The
+small yellow block stays in place. **View** has **Zoom in** and **Zoom out** buttons.
+
+<ModelStage id="lift" title="Lift study" variants={[{ id: "a", label: "A", src: "/models/stage-study/a.stage.json" }, { id: "b", label: "B", src: "/models/stage-study/b.stage.json" }]} />
+
+Drag **Lift height** or focus it and use the arrow keys. **Home** sets 0 mm and **End** sets 32 mm.
+Try **Explode** at the same time. **Dimensions** shows the assembled 119 × 162.7 × 119 mm frame.
+Choose **Lift** to move the tray again. **Reset** returns to the current model's starting view.
+
+[Compare your own models](./show-a-model.mdx#compare-variants) or
+[add travel to a scene](./describe-an-assembly.mdx#move-one-layer).
+
 ## Next steps
 
 [Show a model](./show-a-model.mdx) puts your own file on a page.
