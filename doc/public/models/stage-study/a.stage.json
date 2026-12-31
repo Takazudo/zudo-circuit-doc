@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "title": "Lift study A",
+  "sources": [
+    {
+      "id": "study",
+      "url": "a.glb",
+      "unit": "m",
+      "up": "y",
+      "sha256": "eddef836575e154c5f18d641751bcd7a98fb53d7c4b335dfcfd9bb3885b62b6d"
+    }
+  ],
+  "layers": [
+    {
+      "id": "frame",
+      "label": "Frame",
+      "match": [
+        "Left",
+        "Right",
+        "Bridge",
+        "Plinth",
+        "Datum"
+      ]
+    },
+    {
+      "id": "lift",
+      "label": "Lift",
+      "match": "Lift",
+      "explode": [
+        0,
+        0,
+        38
+      ],
+      "layers": [
+        {
+          "id": "grip",
+          "label": "Handle",
+          "match": "Handle",
+          "explode": [
+            0,
+            10,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "parts": {
+    "Datum": {
+      "facts": [
+        [
+          "Center (mm)",
+          "10, 30, −20"
+        ]
+      ]
+    }
+  },
+  "notes": [
+    {
+      "part": "Handle",
+      "label": "Moving handle"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "slide",
+      "label": "Lift",
+      "travel": {
+        "label": "Lift height",
+        "layer": "lift",
+        "offset": [
+          0,
+          32,
+          0
+        ]
+      }
+    },
+    {
+      "id": "size",
+      "label": "Dimensions",
+      "dimensions": true
+    }
+  ]
+}
