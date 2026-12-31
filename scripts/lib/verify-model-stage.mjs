@@ -21,8 +21,17 @@ async function withPage(root, chromeBin, siteDir, body) {
   const load = (name) => import(pathToFileURL(path.join(root, "packages", "circuit-doc", "lib", "browser-smoke", name)).href);
   const [{ launchChrome }, { serveStaticSite }, cdpModule] = await Promise.all([load("chrome.js"), load("static-server.js"), load("cdp.js")]);
   const site = await serveStaticSite(siteDir);
-  const session = await launchChrome(chromeBin);
+  let session;
   try {
+    // Chromium sometimes opens DevTools before its first page target exists.
+    // Retry only startup, never navigation or an assertion in the page.
+    try {
+      session = await launchChrome(chromeBin);
+    } catch (error) {
+      if (error.message !== "Chrome page target was not available") throw error;
+      console.warn("Chrome opened without a page target, launching a fresh instance");
+      session = await launchChrome(chromeBin);
+    }
     const { cdp } = session;
     const page = {
       open: (pathname) => cdpModule.navigate(cdp, site.origin, pathname),
@@ -37,8 +46,7 @@ async function withPage(root, chromeBin, siteDir, body) {
     });
     return await body(page);
   } finally {
-    await session.close();
-    await site.close();
+    await Promise.all([session?.close(), site.close()]);
   }
 }
 
