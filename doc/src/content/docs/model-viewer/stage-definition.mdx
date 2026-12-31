@@ -212,7 +212,7 @@ default in this table.
 | `id` | [ID](#ids) | required | Unique among scenes. The page's `scene` prop names it |
 | `label` | string | required | Text of the button |
 | `view` | string | the definition's `view` | ID of a view |
-| `travel` | [travel](#scenes-travel) | none | Move a layer by a distance in millimetres (unreleased) |
+| `travel` | [travel](#scenes-travel) | none | Move a layer by a distance in millimetres (ModelStage 0.2.1 or later) |
 | `explode` | number | `0` | 0 to 1 |
 | `section` | [section](#scenes-section) | none | Cuts the model open |
 | `isolate` | string | none | ID of a layer. Everything outside it turns see-through |
@@ -226,7 +226,7 @@ A scene's look ends with the scene. What the reader picks under **Display** and 
 
 ### Travel
 
-The optional `travel` object requires the unreleased viewer. Give it a nonempty `label`, the
+The optional `travel` object requires ModelStage 0.2.1 or later. Give it a nonempty `label`, the
 `layer` ID of a declared layer and an `offset` of three finite numbers. Its length must be finite
 and positive. The optional `initialMm` defaults to zero and must lie between zero and that length,
 inclusive. The slider moves the layer and all descendants once along this vector. Explode adds
