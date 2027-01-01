@@ -15,10 +15,12 @@ on:
   pull_request:
     branches:
       - main
+      - develop
       - "base/**"
   push:
     branches:
       - main
+      - develop
 
 concurrency:
   group: ci-core-${{ github.workflow }}-${{ github.ref }}
@@ -74,6 +76,12 @@ jobs:
 
       - name: Run root script tests
         run: pnpm test:scripts
+
+      - name: Check agent workflow entries
+        run: pnpm check:agent-workflows
+
+      - name: Run agent workflow contract tests
+        run: pnpm test:agent-workflows
 
       - name: Check Markdown and MDX formatting
         run: pnpm check:md

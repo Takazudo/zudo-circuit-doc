@@ -1,0 +1,36 @@
+{
+  "canonicalDir": ".agents/skills",
+  "skills": [
+    "l-release",
+    "l-release-audit",
+    "l-release-recover",
+    "l-zudo-bump",
+    "l-deps-bump"
+  ],
+  "aliases": {
+    "l-make-release": {
+      "target": "l-release",
+      "tools": [
+        "claude"
+      ]
+    },
+    "release": {
+      "target": "l-release",
+      "tools": [
+        "codex"
+      ]
+    }
+  },
+  "tools": {
+    "codex": {
+      "dir": ".agents/skills",
+      "readsCanonical": true
+    },
+    "claude": {
+      "dir": ".claude/skills"
+    },
+    "grok": {
+      "dir": ".grok/skills"
+    }
+  }
+}

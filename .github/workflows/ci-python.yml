@@ -10,10 +10,12 @@ on:
   pull_request:
     branches:
       - main
+      - develop
       - "base/**"
   push:
     branches:
       - main
+      - develop
 
 concurrency:
   group: ci-python-${{ github.workflow }}-${{ github.ref }}

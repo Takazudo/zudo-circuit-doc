@@ -1,7 +1,7 @@
 // Shared, deterministic release logic for the three npm packages.
 //
 // Every decision here is a pure function over explicit inputs so the publish
-// workflows, the local /l-make-release skill and a Codex Cloud caller all use
+// workflows, the l-release skill and any Cloud caller all use
 // the same rules, and each rule has a direct unit test. Side effects (git, npm
 // registry, GitHub REST) live in scripts/release.mjs.
 

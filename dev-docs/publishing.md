@@ -3,10 +3,10 @@
 Canonical release procedure for the three npm packages: policy, the publish workflows, the shared
 release helper, recovery, and owner-only npm/credential steps.
 
-Both the Claude Code skill [`/l-make-release`](../.claude/skills/l-make-release/SKILL.md) and the
-Codex skill [`release`](../.agents/skills/release/SKILL.md) follow this page. They add judgement
+The canonical skill [`l-release`](../.agents/skills/l-release/SKILL.md) (Claude Code `/l-release` or `/l-make-release`,
+Codex `l-release` or `release`) follows this page. It adds judgement
 (what to release, changelog writing). The rules and the deterministic steps live here and in
-`scripts/release.mjs`, not in either skill.
+`scripts/release.mjs`, not in the skill.
 
 ## Release policy
 
@@ -206,7 +206,7 @@ in Codex Cloud), run the same commands directly.
 
 ## Release procedure
 
-`/l-make-release` (Claude Code) and the Codex `release` skill drive these steps. Package selection,
+The `l-release` skill (aliases `/l-make-release` and `release`) drives these steps. Package selection,
 version judgement, and changelog writing are described in those skills.
 
 1. **Preflight.** `node scripts/release.mjs preflight --package <p>`. Stop on any `FAIL`. Read the
@@ -407,7 +407,7 @@ npm has scheduled the end of token-based direct publishing for January 2027.
 
 ## Cloud sessions (Claude Code and Codex)
 
-The Claude Code `/l-make-release` skill and the Codex `release` skill use this same procedure and
+The `l-release` skill and its aliases use this same procedure and
 helper. A Cloud task needs these things: the repository checkout, Node 26.15.0 or newer on the 26 LTS line with Corepack (pnpm 11.5.2
 from `packageManager`), Python 3.10+, and outbound HTTPS to `registry.npmjs.org`,
 `api.github.com`, and `github.com`. Behind an egress proxy, run the helper with
