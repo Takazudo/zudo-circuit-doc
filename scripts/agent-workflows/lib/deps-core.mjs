@@ -22,15 +22,15 @@ export function isFirstParty(name) {
 export function classifySpec(spec) {
   const text = String(spec ?? "").trim();
   if (text.startsWith("workspace:")) return { kind: "workspace" };
-  if (/^(file|link|portal|catalog|git|git\+[a-z]+|https?|github):/u.test(text) || /^[^@\s][^\s]*\/[^\s]+$/u.test(text)) {
-    return { kind: "non-registry" };
-  }
   if (text.startsWith("npm:")) {
     const body = text.slice(4);
     const at = body.lastIndexOf("@");
     if (at <= 0) return { kind: "alias", target: body, inner: { kind: "floating" }, innerSpec: "" };
     const innerSpec = body.slice(at + 1);
     return { kind: "alias", target: body.slice(0, at), innerSpec, inner: classifySpec(innerSpec) };
+  }
+  if (/^(file|link|portal|catalog|git|git\+[a-z]+|https?|github):/u.test(text) || /^[^@\s][^\s]*\/[^\s]+$/u.test(text)) {
+    return { kind: "non-registry" };
   }
   if (text === "" || text === "*" || /^[xX]$/u.test(text)) return { kind: "floating" };
   const pinned = /^(\^|~|=)?(v?\d+\.\d+\.\d+(?:-[0-9A-Za-z-.]+)?(?:\+[0-9A-Za-z-.]+)?)$/u.exec(text);

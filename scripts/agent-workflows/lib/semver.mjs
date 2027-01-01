@@ -103,7 +103,23 @@ function expand(token) {
     if (p.patch === null) return [[">=", base], ["<", format(p.major, minor + 1, 0, "0")]];
     return [["=", base]];
   }
-  return [[operator, base]];
+  const full = p.minor !== null && p.patch !== null;
+  if (full || operator === ">=") return [[operator, base]];
+  // npm rounds partial versions: >1.2 means >=1.3.0, <=1.2 means <1.3.0-0, <1.2 means <1.2.0-0.
+  const next = p.minor === null ? format(p.major + 1, 0, 0) : format(p.major, minor + 1, 0);
+  if (operator === ">") return [[">=", next]];
+  if (operator === "<=") return [["<", `${next}-0`]];
+  return [["<", `${base}-0`]];
+}
+
+/** Comparators for a hyphen range "a - b" (partial b rounds up like npm). */
+function hyphen(lower, upper) {
+  const low = expand(lower.replace(/^[=v]+/u, ""))[0][1];
+  const high = partial(upper.replace(/^[=v]+/u, ""));
+  if (!high || high.major === null) return [[">=", low]];
+  if (high.minor === null) return [[">=", low], ["<", format(high.major + 1, 0, 0, "0")]];
+  if (high.patch === null) return [[">=", low], ["<", format(high.major, high.minor + 1, 0, "0")]];
+  return [[">=", low], ["<=", format(high.major, high.minor, high.patch, high.prerelease)]];
 }
 
 function test(version, [operator, bound]) {
@@ -129,8 +145,7 @@ export function satisfies(version, range) {
   return sets.some((set) => {
     const tokens = set.replace(/\s+-\s+/gu, " - ").split(/\s+/u).filter(Boolean);
     let comparators;
-    const hyphen = tokens.indexOf("-");
-    if (hyphen === 1 && tokens.length === 3) comparators = [[">=", tokens[0]], ["<=", tokens[2]]].map(([o, v]) => [o, expand(v)[0][1]]);
+    if (tokens.length === 3 && tokens[1] === "-") comparators = hyphen(tokens[0], tokens[2]);
     else comparators = (tokens.length === 0 ? [""] : tokens).flatMap(expand);
     if (!comparators.every((comparator) => test(parsed, comparator))) return false;
     if (parsed.prerelease.length === 0) return true;

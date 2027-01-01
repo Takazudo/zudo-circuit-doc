@@ -120,7 +120,8 @@ When a `develop` branch exists and the formal release request names a frozen
 `develop` commit, integrate it before judging:
 
 1. `node scripts/agent-workflows/release-gate.mjs integration --approved <sha>`
-   reads `origin/main` and `origin/develop`. It refuses when `develop` moved
+   fetches `main` and `develop` from origin itself (a failed fetch is a
+   refusal, never a judgement from stale refs) and then refuses when `develop` moved
    past the approved commit (a later commit would ride along) or when the
    approval names a commit that is not the `develop` head (stale approval). A
    refusal is a stop: ask for a fresh approval of the current head. It warns

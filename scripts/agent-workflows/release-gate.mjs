@@ -6,7 +6,8 @@
 //
 // The evidence file: { "mainSha", "integratedSha", "approval": { "sha" },
 // "ci": { "ok", "problems" }, "publications": [{ "package", "version", "missing" }] }.
-// It never pushes; it prints the one command to run when every check passes.
+// It fetches origin main/develop first and refuses on any fetch failure. It
+// never pushes; it prints the one command to run when every check passes.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -30,6 +31,28 @@ const isAncestor = (ancestor, descendant) => {
   }
 };
 
+/**
+ * Fetch main and develop first, so a develop commit pushed after the approval
+ * is never missed because this checkout's origin/* refs are stale. Any
+ * failure is a refusal, not an assumption.
+ */
+function fetchHeads() {
+  if (git("fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) {
+    throw new Error("git fetch origin main failed; refusing to judge from stale refs");
+  }
+  const remoteDevelop = git("ls-remote", "--heads", "origin", "develop");
+  if (remoteDevelop === null) throw new Error("git ls-remote origin develop failed; refusing to judge from stale refs");
+  let developHead = null;
+  if (remoteDevelop !== "") {
+    if (git("fetch", "--quiet", "origin", "+refs/heads/develop:refs/remotes/origin/develop") === null) {
+      throw new Error("git fetch origin develop failed; refusing to judge from stale refs");
+    }
+    developHead = git("rev-parse", "--verify", "--quiet", "origin/develop");
+    if (developHead !== remoteDevelop.split(/\s+/u)[0]) throw new Error("origin/develop does not match the remote after fetch");
+  }
+  return { developHead, mainHead: git("rev-parse", "--verify", "--quiet", "origin/main") };
+}
+
 function report(result) {
   for (const problem of result.problems) console.log(`FAIL ${problem}`);
   for (const warning of result.warnings ?? []) console.log(`WARN ${warning}`);
@@ -44,8 +67,7 @@ function main(argv) {
     const index = rest.indexOf(name);
     return index >= 0 ? rest[index + 1] : undefined;
   };
-  const developHead = git("rev-parse", "--verify", "--quiet", "origin/develop");
-  const mainHead = git("rev-parse", "--verify", "--quiet", "origin/main");
+  const { developHead, mainHead } = fetchHeads();
   if (command === "integration") {
     const approvedSha = option("--approved");
     return report(checkIntegration({

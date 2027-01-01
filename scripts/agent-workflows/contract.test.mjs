@@ -208,12 +208,23 @@ describe("semver", () => {
     assert.equal(satisfies("0.29.0", "^0.28.0"), false);
     assert.equal(satisfies("1.0.0-next.10", "^1.0.0-next.9"), true);
     assert.equal(satisfies("1.1.0-next.1", "^1.0.0"), false);
+    assert.equal(satisfies("19.5.0", "<=19"), true);
+    assert.equal(satisfies("19.5.0", ">=18 <=19"), true);
+    assert.equal(satisfies("20.0.0", "<=19"), false);
+    assert.equal(satisfies("1.2.5", ">1.2"), false);
+    assert.equal(satisfies("1.3.0", ">1.2"), true);
+    assert.equal(satisfies("1.2.0", "<1.2"), false);
+    assert.equal(satisfies("2.3.5", "1.0 - 2.3"), true);
+    assert.equal(satisfies("2.4.0", "1.0 - 2.3"), false);
+    assert.equal(satisfies("2.3.4", "1.0.0 - 2.3.4"), true);
   });
 
   test("spec classification", () => {
     assert.equal(classifySpec("workspace:^").kind, "workspace");
     assert.equal(classifySpec("npm:real-pkg@^1.2.0").kind, "alias");
     assert.equal(classifySpec("npm:real-pkg@^1.2.0").inner.operator, "^");
+    assert.deepEqual([classifySpec("npm:@takazudo/zfb@10.2.0").kind, classifySpec("npm:@takazudo/zfb@10.2.0").target], ["alias", "@takazudo/zfb"]);
+    assert.equal(classifySpec("npm:@scope/x").target, "@scope/x");
     assert.equal(classifySpec("next").kind, "tag");
     assert.equal(classifySpec("github:o/r").kind, "non-registry");
     assert.equal(classifySpec("^8 || ^9").kind, "range");
@@ -236,7 +247,7 @@ describe("dependency resolver", () => {
     "package.json": { name: "root", private: true, devDependencies: { "@takazudo/zfb": "10.2.0", "left-pad": "1.1.0" } },
     "packages/a/package.json": {
       name: "a",
-      dependencies: { "@takazudo/zfb": "10.2.0", "@takazudo/edge": "0.1.0-next.9", aliased: "npm:left-pad@^1.1.0", sibling: "workspace:*" },
+      dependencies: { "@takazudo/zfb": "10.2.0", "@takazudo/edge": "0.1.0-next.9", aliased: "npm:left-pad@^1.1.0", "zfb-alias": "npm:@takazudo/zfb@10.2.0", sibling: "workspace:*" },
       peerDependencies: { "@takazudo/zfb": "^10.2.0" },
     },
     "tools/deploy/pnpm-workspace.yaml": 'packages:\n  - "."\nminimumReleaseAgeExclude:\n  - "@takazudo/*"\n',
@@ -253,6 +264,7 @@ describe("dependency resolver", () => {
     const dir = baseRepo();
     const zudo = await resolve({ root: dir, mode: "zudo", fetcher: fakeRegistry(docs()).fetcher, now: NOW });
     assert.ok(zudo.bumps.some((row) => row.name === "@takazudo/zfb" && row.target === "10.2.1"));
+    assert.equal(zudo.bumps.find((row) => row.name === "zfb-alias").newSpec, "npm:@takazudo/zfb@10.2.1", "scoped aliases resolve through the aliased package");
     const deps = await resolve({ root: dir, mode: "deps", fetcher: fakeRegistry(docs()).fetcher, now: NOW });
     const leftPad = deps.rows.find((row) => row.name === "left-pad" && row.manifest === "package.json");
     assert.equal(leftPad.target, "1.1.3", "1.2.0 is an hour old and held; 2.0.0 is a major");
