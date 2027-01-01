@@ -6,6 +6,7 @@ packages:
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
+  - "@takazudo/*"
   # First-party @takazudo packages — allowlisted by name so a freshly published
   # release installs without waiting out the minimumReleaseAge supply-chain window.
   - "@takazudo/zfb"
@@ -22,3 +23,5 @@ minimumReleaseAgeExclude:
   - "create-zudo-doc"
   - "@takazudo/mdx-formatter"
   - '@takazudo/zfb-slugify@10.2.0'
+trustPolicyExclude:
+  - "@takazudo/*"
