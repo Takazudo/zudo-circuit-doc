@@ -50,6 +50,8 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
   const rootRef: Ref<HTMLElement> = { current: null };
   const hostRef: Ref<HTMLDivElement> = { current: null };
   const cubeRef: Ref<HTMLDivElement> = { current: null };
+  const layersRef: Ref<HTMLButtonElement> = { current: null };
+  const sectionRef: Ref<HTMLButtonElement> = { current: null };
   const isPanelOpen = signal(false);
   const isExpanded = signal(false);
   const isEngaged = signal(false);
@@ -236,7 +238,7 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
       data-stage-panel={computed(() => showPanel.value ? "" : null)}
     >
       <div class="zcd-stage__header">
-        <Show when={stage.ready}>{() => <ToolButton icon="layers" label={strings.layers} text pressed={isPanelOpen} onClick={() => { isPanelOpen.value = !isPanelOpen.value; }} />}</Show>
+        <Show when={stage.ready}>{() => <ToolButton buttonRef={layersRef} icon="layers" label={strings.layers} text pressed={isPanelOpen} onClick={() => { isPanelOpen.value = !isPanelOpen.value; }} />}</Show>
         <figcaption class="zcd-stage__title">{title}</figcaption>
         <Show when={hasScenes}>{() => (
           <div class="zcd-stage__scenes" role="group" aria-label={strings.scenes}>
@@ -282,9 +284,15 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
             </div>
           </div>
         )}</Show>
-        <Show when={showPanel}>{() => <LayerPanel stage={stage} strings={strings} onClose={() => { isPanelOpen.value = false; }} />}</Show>
+        <Show when={showPanel}>{() => <LayerPanel stage={stage} strings={strings} onClose={() => {
+          isPanelOpen.value = false;
+          layersRef.current?.focus();
+        }} />}</Show>
         <Inspector stage={stage} strings={strings} />
-        <Show when={showSection}>{() => <SectionBar stage={stage} strings={strings} />}</Show>
+        <Show when={showSection}>{() => <SectionBar stage={stage} strings={strings} onClose={() => {
+          stage.update({ section: null });
+          sectionRef.current?.focus();
+        }} />}</Show>
         <p class="zcd-stage__message" role="status">{message}</p>
         <Show when={showCover}>{() => (
           <div class="zcd-stage__cover">
@@ -294,7 +302,7 @@ export function ModelStageIsland(props: ModelStageIslandProps) {
           </div>
         )}</Show>
       </div>
-      <Toolbar stage={stage} strings={strings} />
+      <Toolbar stage={stage} strings={strings} sectionRef={sectionRef} />
     </figure>
   );
 }

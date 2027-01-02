@@ -35,10 +35,13 @@ async function withPage(root, chromeBin, siteDir, body) {
     const { cdp } = session;
     const page = {
       touch: (enabled) => cdp.send("Emulation.setTouchEmulationEnabled", { enabled }),
-      escape: async () => {
-        for (const type of ["rawKeyDown", "keyUp"]) {
-          await cdp.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-        }
+      press: async (code) => {
+        const key = code === "Space" ? " " : code;
+        const windowsVirtualKeyCode = { Space: 32, Enter: 13, Escape: 27 }[code];
+        const event = { key, code, windowsVirtualKeyCode };
+        const text = { Space: " ", Enter: "\r", Escape: "" }[code];
+        await cdp.send("Input.dispatchKeyEvent", { ...event, type: "keyDown", text });
+        await cdp.send("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
       },
       open: (pathname) => cdpModule.navigate(cdp, site.origin, pathname),
       evaluate: (expression) => cdpModule.evaluate(cdp, expression),
@@ -113,12 +116,28 @@ async function checkComparison(page, selector) {
   await page.evaluate(`viewer.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`);
   await page.waitFor(`viewer.dataset.stagePhase === "error" && !viewer.querySelector("canvas")`);
   assert(await page.evaluate(`!!viewer.querySelector("[data-stage-fullscreen]")`), "lost fullscreen exit on context loss");
-  await page.escape();
+  await page.press("Escape");
   await page.waitFor(`!viewer.hasAttribute("data-stage-expanded") &&
     document.activeElement === viewer.querySelector('.zcd-stage__choices [aria-pressed="true"]')`);
   await page.evaluate(`viewer.querySelector(".zcd-stage__start").click()`);
   await page.waitFor(`viewer.dataset.stagePhase === "ready"`);
   assert(await page.evaluate(`__problems.length === 0`), "unexpected comparison console errors");
+}
+
+/** Exercise the actual Close buttons, including the second viewer on a page. */
+async function checkCloseFocus(page, layers, closeLayers, section, close) {
+  for (const [name, panel, label, key] of [[layers, "panel", closeLayers, "Enter"], [section, "section-bar", close, "Space"]]) {
+    const toggle = `viewer.querySelector('button[aria-label="${name}"]')`;
+    const region = `viewer.querySelector(".zcd-stage__${panel}")`;
+    await page.evaluate(`${toggle}.focus()`);
+    if (!await page.evaluate(`!!${region}`)) await page.press(key);
+    await page.waitFor(`!!${region}`);
+    await page.evaluate(`${region}.querySelector('button[aria-label="${label}"]').focus()`);
+    await page.press(key);
+    assert(await page.evaluate(`!${region} && document.activeElement === ${toggle} &&
+      ${toggle}.matches(":focus-visible") && getComputedStyle(${toggle}).outlineWidth === "2px"`),
+      `closing ${name} with ${key} lost visible focus`);
+  }
 }
 
 /** The RV1 inspector and layer list must both leave Section usable. */
@@ -166,6 +185,7 @@ export async function checkHydratedStage({ root, chromeBin, distDir, pathname })
     await page.waitFor(`["ready", "error", "unavailable"].includes(document.querySelector(".zcd-stage").dataset.stagePhase)`);
     await checkSection(page);
     await checkComparison(page, "#compare");
+    await checkCloseFocus(page, "Layers", "Close layers", "Section", "Close");
     const found = await page.evaluate(`({
       phase: document.querySelector(".zcd-stage").dataset.stagePhase,
       canvases: document.querySelectorAll("#probe canvas").length,
@@ -277,6 +297,7 @@ export async function checkStandalone({ root, chromeBin, standaloneDir, siteDir 
     })()`);
     await page.waitFor(`document.querySelectorAll('[data-stage-phase="ready"]').length === 2`);
     await checkComparison(page, "#second .zcd-stage");
+    await checkCloseFocus(page, "レイヤー", "レイヤーを閉じる", "断面", "閉じる");
     const ids = await page.evaluate(`[...document.querySelectorAll(".zcd-stage")].map((stage) => stage.id)`);
     assert(new Set(ids).size === 2, `two viewers share an id: ${JSON.stringify(ids)}`);
     assert(await page.evaluate(`(() => { try { mountModelStage(document.querySelector("#first"), { src: "x.glb" }); return false; } catch { return true; } })()`), "a second mount on a live element was accepted");
