@@ -62,7 +62,6 @@ import {
   removeAll,
   run,
   runCapture,
-  runHeavy,
   runStreamed,
   shimmedPath,
   stopProcessGroup,
@@ -337,9 +336,9 @@ async function assertIslandsUseClient(label, islandsDir, roots) {
 
 async function tarballShapeChecks(root, artifacts, extraction) {
   console.log(`Building ${MODEL_STAGE_NAME}, ${RUNTIME_SELECTOR} and ${INIT_SELECTOR}.`);
-  await runHeavy("verify-pack:build-model-stage", PNPM[0], [...PNPM.slice(1), "--filter", MODEL_STAGE_NAME, "build"], root);
-  await runHeavy("verify-pack:build-runtime", PNPM[0], [...PNPM.slice(1), "--filter", RUNTIME_SELECTOR, "build"], root);
-  await runHeavy("verify-pack:build-init", PNPM[0], [...PNPM.slice(1), "--filter", INIT_SELECTOR, "build"], root);
+  await run(PNPM[0], [...PNPM.slice(1), "--filter", MODEL_STAGE_NAME, "build"], root);
+  await run(PNPM[0], [...PNPM.slice(1), "--filter", RUNTIME_SELECTOR, "build"], root);
+  await run(PNPM[0], [...PNPM.slice(1), "--filter", INIT_SELECTOR, "build"], root);
 
   console.log(`Packing all three packages -> ${artifacts}`);
   const modelStageTarball = await packWorkspacePackage(MODEL_STAGE_NAME, artifacts, root);
@@ -669,8 +668,7 @@ async function emptyFixtureFlow({
   if (failures > 0) fail("INIT-05 scaffold failed; the rest of the packed-consumer flow depends on it");
 
   console.log("corepack pnpm install --config.strict-dep-builds=true (CI-like strictness; this machine's user config sets strictDepBuilds:false)");
-  await runHeavy(
-    "verify-pack:install",
+  await run(
     PNPM[0],
     [...PNPM.slice(1), "install", "--config.strict-dep-builds=true"],
     hostDir,
@@ -682,8 +680,7 @@ async function emptyFixtureFlow({
   await copyWithoutNodeModules(hostDir, frozenHostDir);
   assert(existsSync(path.join(frozenHostDir, "pnpm-lock.yaml")), "first install did not create pnpm-lock.yaml");
   console.log("corepack pnpm install --frozen-lockfile --config.strict-dep-builds=true (generated-lockfile proof)");
-  await runHeavy(
-    "verify-pack:install-frozen",
+  await run(
     PNPM[0],
     [...PNPM.slice(1), "install", "--frozen-lockfile", "--config.strict-dep-builds=true"],
     frozenHostDir,
@@ -713,7 +710,7 @@ async function emptyFixtureFlow({
       if (line.startsWith("cd ")) continue;
       if (line === "pnpm dev") continue; // substituted below
       const [command, ...rest] = line.split(" ");
-      await runHeavy(`verify-pack:next-step:${command}`, command, rest, hostDir);
+      await run(command, rest, hostDir);
     }
     const port = await freePort();
     let log = "";
@@ -747,8 +744,8 @@ async function emptyFixtureFlow({
     pass("PROJECT-CHECK", "pnpm check passed");
   });
   await scenario("BUILD-CHECK", "pnpm build and pnpm check:site pass on the packed consumer", async () => {
-    await runHeavy("verify-pack:build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
-    await runHeavy("verify-pack:check-site", PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
+    await run(PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    await run(PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
     pass("BUILD-CHECK", "pnpm build and pnpm check:site passed");
   });
 
@@ -999,7 +996,7 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
   await overrideWithTarball(hostDir, MODEL_STAGE_NAME, modelStageTarball);
 
   console.log("corepack pnpm install --config.strict-dep-builds=true (examples/minimal, packed runtime)");
-  await runHeavy("verify-pack:minimal-install", PNPM[0], [...PNPM.slice(1), "install", "--config.strict-dep-builds=true"], hostDir);
+  await run(PNPM[0], [...PNPM.slice(1), "install", "--config.strict-dep-builds=true"], hostDir);
   await assertForeignPackage(hostDir, RUNTIME_NAME);
   pass("INSTALL-FOREIGN", "examples/minimal installs the packed runtime under its own node_modules (root + doc/)");
 
@@ -1019,8 +1016,8 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
     "BUILD-CHECK",
     "pnpm build and pnpm check:site pass on the packed minimal consumer",
     async () => {
-      await runHeavy("verify-pack:minimal-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
-      await runHeavy("verify-pack:minimal-check-site", PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
+      await run(PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+      await run(PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
       pass(
         "BUILD-CHECK",
         "pnpm build and pnpm check:site passed (check-built 1/1/1, scan, authored→generated links under --strict-broken/--strict-anchors)",
@@ -1199,7 +1196,7 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
       entry[key] = original;
     }
     await writeFile(rulesPath, JSON.stringify({ schema_version: 1, rules }));
-    await runHeavy("verify-pack:integration-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    await run(PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
     const expectedIds = rules.flatMap((rule) => [
       rule.rule_id, ...(rule.conditioned_calculations ?? []).map((entry) => entry.calculation_id),
     ]);
@@ -1225,8 +1222,8 @@ async function minimalFixtureFlow(root, { runtimeTarball, modelStageTarball, mod
       path.join(hostDir, "doc", "src", "content", "docs", "project", "model-stage-probe.mdx"),
       '---\ntitle: Model stage probe\ndescription: Added by verify-pack.\nsidebar_position: 99\n---\n\n<ModelStage src="/models/demo-module.stage.json" id="probe" />\n\n<ModelStage id="compare" variants={[{ id: "a", label: "A", src: "/models/stage-study/a.stage.json" }, { id: "b", label: "B", src: "/models/stage-study/b.stage.json" }]} />\n',
     );
-    await runHeavy("verify-pack:model-stage-build", PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
-    await runHeavy("verify-pack:model-stage-site", PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
+    await run(PNPM[0], [...PNPM.slice(1), "run", "build"], hostDir);
+    await run(PNPM[0], [...PNPM.slice(1), "run", "check:site"], hostDir);
     const distDir = path.join(hostDir, "doc", "dist");
     const html = await readFile(path.join(distDir, "docs", "project", "model-stage-probe", "index.html"), "utf8");
     assert(/data-zfb-island=(?:"ModelStageIsland"|ModelStageIsland)(?:\s|>)/u.test(html), "the built page has no ModelStageIsland marker");
@@ -1276,9 +1273,7 @@ async function ledFixtureFlow(root, { runtimeTarball, modelStageTarball }, scrat
     "LED-SITE-BUILD",
     "the LED fixture site builds from the local runtime tarball with zero generate/models drift, and check:site passes (check-built 35/25, scan, check-links --strict-anchors --strict-broken)",
     async () => {
-      await runHeavy(
-        "verify-pack:led-site",
-        process.execPath,
+      await run(process.execPath,
         ["scripts/build-fixture-site.mjs", "--fixture", "led", "--tarballs", tarballsDir, "--out", ledOutDir, "--keep"],
         root,
       );

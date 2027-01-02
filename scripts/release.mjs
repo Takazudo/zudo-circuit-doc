@@ -550,7 +550,6 @@ async function cmdPreflight(values) {
 
   const pushProbe = git(["push", "--dry-run", "origin", "HEAD:refs/heads/main"], { allowFailure: true });
   const gitPush = pushProbe.status === 0 ? "available" : `unavailable (${pushProbe.stderr.trim().split("\n").pop()})`;
-  const heavyGuard = process.env.HOME ? path.join(process.env.HOME, ".claude/scripts/heavy-guard.sh") : null;
   const canDispatchViaApi = credential.valid && credential.permissions?.push === true;
   const info = {
     platform: `${os.platform()} ${os.arch()}`,
@@ -560,7 +559,6 @@ async function cmdPreflight(values) {
       ? "release coordinator via API: node scripts/release.mjs request-release ..."
       : "release coordinator via GitHub MCP actions_run_trigger if this session has it, otherwise Actions UI → Release coordinator → Run workflow",
     releaseCommitPath: gitPush === "available" ? "git push origin main" : "pull request merged by the owner",
-    heavyGuard: heavyGuard && existsSync(heavyGuard) ? "available (Mac resource admission)" : "not present; run heavy gates directly",
   };
   // Node's fetch ignores HTTPS_PROXY unless NODE_USE_ENV_PROXY=1; behind an
   // egress proxy (Cloud sessions) GitHub calls otherwise bypass it.
