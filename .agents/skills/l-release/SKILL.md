@@ -67,10 +67,8 @@ start the coordinator for it and do not push its tag. Everything after it in the
 release order waits until its `status` shows `missing: []`.
 
 **Heavy commands** (`pnpm build`, `pnpm doc:build`, `pnpm verify:pack ...`) run
-in the foreground, one at a time. When the agent's own instructions name a
-machine-wide heavy-run queue (Claude Code on the owner's machine: see
-`CLAUDE.md`; `preflight` reports it as `heavyGuard`), run them through it and
-obey its exit rules. Otherwise run them directly.
+directly in the foreground, one at a time; no wrapper is required. A failing
+gate is a failure to fix, never a reason to skip the gate.
 
 **Authorization.** A release tag publishes to npm and cannot be undone. Run
 the coordinator with `dry_run: false` only when the request explicitly

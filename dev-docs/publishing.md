@@ -199,10 +199,8 @@ have all finished green. `pull_request` runs tested GitHub's merge tree, which i
 so `preflight` lists them as ignored rather than counting them. Push the release commit to `main`
 and wait for its own runs before tagging it.
 
-**Heavy commands.** On the owner's Mac, run builds and `verify:pack` through
-`bash $HOME/.claude/scripts/heavy-guard.sh -- <command>`, as described in [CLAUDE.md](../CLAUDE.md).
-That guard is a Mac-local resource queue. If `preflight` reports it as not present (for example
-in Codex Cloud), run the same commands directly.
+**Heavy commands.** Run builds and `verify:pack` directly in the foreground, one at a time. No
+wrapper is required; `preflight`'s `heavyGuard` line is informational only.
 
 ## Release procedure
 
@@ -423,8 +421,8 @@ Tagging never needs a Cloud credential that can push. Run
   else through GitHub MCP `actions_run_trigger`, else ask the owner to click **Run workflow** with the
   exact inputs. Read the run back (run URL and job summary) before reporting.
 
-If no path can start the coordinator, stop before the tag step and hand over the exact inputs. The
-Mac `heavy-guard.sh` queue does not exist in Cloud, so run heavy gates directly.
+If no path can start the coordinator, stop before the tag step and hand over the exact inputs. Run
+heavy gates directly.
 
 ## Generated template install age
 

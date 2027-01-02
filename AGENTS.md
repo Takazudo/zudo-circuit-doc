@@ -56,7 +56,7 @@ Follow the [publishing runbook](dev-docs/publishing.md), which is canonical, thr
 
 ## Heavy runs
 
-Heavy or port-based commands (full monorepo build, packed-consumer verify, browser smoke, Docker KiCad previews) run in the foreground, one at a time. An agent whose own instructions name a machine-wide queue for heavy runs uses it (Claude Code: see `CLAUDE.md`).
+Heavy or port-based commands (full monorepo build, packed-consumer verify, browser smoke, Docker KiCad previews) run in the foreground, one at a time, directly with the project commands; there is no mandatory wrapper. Keep their per-step timeouts and clean up the processes and ports they start.
 
 ## Never edit
 

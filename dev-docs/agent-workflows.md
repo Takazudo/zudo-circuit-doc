@@ -6,7 +6,7 @@ How the repository keeps one copy of its agent instructions and repo-local workf
 
 | Level | `AGENTS.md` | `CLAUDE.md` | Why |
 | --- | --- | --- | --- |
-| Repository root | Canonical guide for every agent | `@AGENTS.md` on its own first line, then Claude Code specifics only (slash-command names, the owner's heavy-run queue) | The root is maintained by hand; one copy removes drift. |
+| Repository root | Canonical guide for every agent | `@AGENTS.md` on its own first line, then Claude Code specifics only (slash-command names) | The root is maintained by hand; one copy removes drift. |
 | `examples/empty` | Self-contained generated-project entry | Identical self-contained copy | `examples/empty` is the executable source of the initializer template (`pnpm sync:template`). |
 | `examples/minimal` | Same | Same | Fixture host for CI; keeps the shape a generated project has. |
 | `packages/create-zudo-circuit-doc/templates/default` | Same, generated from `examples/empty` | Same | Shipped to users. `create-zudo-circuit-doc --agent claude` deletes `AGENTS.md` and `--agent codex` deletes `CLAUDE.md`, so neither file may import the other. |
@@ -20,7 +20,7 @@ The generated-project files point to `circuit/WORKFLOW.md`, which is their canon
 | --- | --- |
 | Layout, file ownership, commands, documentation structure, never edit, `_temp-resource/`, version family, Node type stripping | `AGENTS.md`, unchanged in substance |
 | Releasing | `AGENTS.md` "Releasing" (agent-neutral; points to `l-release`) |
-| Heavy runs: `heavy-guard.sh` wrapper and exit 75 | `CLAUDE.md` "Heavy runs" (it lives in the owner's home directory); `AGENTS.md` keeps the agent-neutral rule |
+| Heavy runs | `AGENTS.md` "Heavy runs": run heavy commands directly, one at a time. The former mandatory `heavy-guard.sh` wrapper was retired and is not carried over. |
 | `/l-make-release` invocation | `CLAUDE.md` "Skills" (alias of `/l-release`) |
 
 ## Skills
