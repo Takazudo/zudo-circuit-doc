@@ -113,23 +113,6 @@ export function runCapture(command, args, cwd, options = {}) {
   });
 }
 
-/**
- * Runs a command through `bash $HOME/.claude/scripts/heavy-guard.sh` when
- * that guard is installed on this machine (local agent sessions); falls back
- * to running directly otherwise (CI runners, or a machine without the
- * cross-session guard). A nested guarded call is safe: heavy-guard.sh itself
- * no-ops the slot/memory admission check when `HEAVY_GUARD_HELD=1` is already
- * set in the environment (i.e. this whole script was itself launched under
- * `heavy-guard.sh -- pnpm verify:pack`).
- */
-export function runHeavy(label, command, args, cwd, options = {}) {
-  const guard = path.join(os.homedir(), ".claude", "scripts", "heavy-guard.sh");
-  if (existsSync(guard)) {
-    return run("bash", [guard, "--label", label, "--", command, ...args], cwd, options);
-  }
-  return run(command, args, cwd, options);
-}
-
 export function freePort() {
   return new Promise((resolvePort, reject) => {
     const server = createServer();

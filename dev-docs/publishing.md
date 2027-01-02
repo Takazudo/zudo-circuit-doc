@@ -200,7 +200,7 @@ so `preflight` lists them as ignored rather than counting them. Push the release
 and wait for its own runs before tagging it.
 
 **Heavy commands.** Run builds and `verify:pack` directly in the foreground, one at a time. No
-wrapper is required; `preflight`'s `heavyGuard` line is informational only.
+wrapper is used.
 
 ## Release procedure
 
