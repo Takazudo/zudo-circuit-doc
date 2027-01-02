@@ -14,7 +14,8 @@ import type { StageStrings } from "./strings.ts";
 
 type ControlProps = { readonly stage: StageController; readonly strings: StageStrings };
 
-export function ToolButton({ icon, label, text = false, pressed, onClick }: {
+export function ToolButton({ icon, label, text = false, pressed, onClick, buttonRef }: {
+  readonly buttonRef?: Ref<HTMLButtonElement>;
   readonly icon: IconName;
   readonly label: string;
   /** Also print the label beside the icon where there is room. */
@@ -24,6 +25,7 @@ export function ToolButton({ icon, label, text = false, pressed, onClick }: {
 }) {
   return (
     <button
+      {...(buttonRef === undefined ? {} : { ref: buttonRef })}
       type="button"
       class="zcd-stage__button"
       title={label}
@@ -284,7 +286,7 @@ export function Inspector({ stage, strings }: ControlProps) {
 
 // ── Toolbar ─────────────────────────────────────────────────────────────────
 
-export function SectionBar({ stage, strings }: ControlProps) {
+export function SectionBar({ stage, strings, onClose }: ControlProps & { readonly onClose: () => void }) {
   const section = computed(() => stage.state.value.section ?? { axis: "x" as const, at: 0.5 });
   const change = (patch: Partial<{ axis: SectionAxis; at: number; flip: boolean }>): void => stage.update({ section: { ...section.value, ...patch } });
   return (
@@ -292,12 +294,12 @@ export function SectionBar({ stage, strings }: ControlProps) {
       <Segmented label={strings.sectionAxis} options={[["x", "X"], ["y", "Y"], ["z", "Z"]] as const} value={computed(() => section.value.axis as SectionAxis)} onChange={(axis) => change({ axis })} />
       <Slider label={strings.sectionAt} value={computed(() => section.value.at)} onInput={(at) => change({ at })} />
       <ToolButton icon="flip" label={strings.flip} pressed={computed(() => stage.state.value.section?.flip === true)} onClick={() => change({ flip: section.value.flip !== true })} />
-      <ToolButton icon="close" label={strings.close} onClick={() => stage.update({ section: null })} />
+      <ToolButton icon="close" label={strings.close} onClick={onClose} />
     </div>
   );
 }
 
-export function Toolbar({ stage, strings }: ControlProps) {
+export function Toolbar({ stage, strings, sectionRef }: ControlProps & { readonly sectionRef: Ref<HTMLButtonElement> }) {
   const { state } = stage;
   const views = computed(() => stageViews(stage.definition.value ?? {}));
   const hasNotes = computed(() => (stage.definition.value?.notes?.length ?? 0) > 0);
@@ -330,7 +332,7 @@ export function Toolbar({ stage, strings }: ControlProps) {
         <Slider label={strings.explode} value={computed(() => state.value.explode)} onInput={(explode) => stage.update({ explode })} />
       </div>
       <div class="zcd-stage__group">
-        <ToolButton icon="section" label={strings.section} text pressed={computed(() => state.value.section !== null)} onClick={() => stage.update({ section: state.value.section === null ? { axis: "x", at: 0.5 } : null })} />
+        <ToolButton buttonRef={sectionRef} icon="section" label={strings.section} text pressed={computed(() => state.value.section !== null)} onClick={() => stage.update({ section: state.value.section === null ? { axis: "x", at: 0.5 } : null })} />
         <ToolButton icon="measure" label={strings.measure} pressed={stage.measuring} onClick={() => stage.setMeasuring(!stage.measuring.value)} />
         <ToolButton icon="dimensions" label={strings.dimensions} {...flag("dimensions")} />
         <Show when={hasNotes}>{() => <ToolButton icon="notes" label={strings.notes} {...flag("notes")} />}</Show>
