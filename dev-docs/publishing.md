@@ -279,10 +279,16 @@ version; never repoint the existing tag.
 
 ## First publish of a new package
 
-Owner only. This applies once per package, and now to `@takazudo/zudo-model-stage` 0.1.0. npm accepts
-a trusted publisher only for a package that
+Owner only. This applies once per package. npm accepts a trusted publisher only for a package that
 [already exists on the registry](https://docs.npmjs.com/cli/v11/commands/npm-trust/), so no workflow
-can publish the first version. Until these steps are done, the runtime cannot be released.
+can publish the first version. Packages that depend on the new one cannot be released until these
+steps are done.
+
+**All three packages are past this.** `@takazudo/zudo-model-stage` 0.1.0 was published this way on
+2026-12-26 ([GitHub Release](https://github.com/Takazudo/zudo-circuit-doc/releases/tag/zudo-model-stage-v0.1.0),
+[finalize-only run](https://github.com/Takazudo/zudo-circuit-doc/actions/runs/51916122192)), and its
+next release, 0.2.0, already went through its trusted publisher. The steps below keep 0.1.0 as the
+example for a future package.
 
 Checked against the npm documentation on 2026-12-25. Read the linked pages again if npm behaves
 differently.
@@ -376,8 +382,8 @@ Trusted Publisher**):
   [`npm trust`](https://docs.npmjs.com/cli/v11/commands/npm-trust/) instead of the website. It needs an
   interactive login with 2FA:
   `npm trust github @takazudo/zudo-model-stage --repo Takazudo/zudo-circuit-doc --file publish-zudo-model-stage.yml --allow-publish`.
-- `@takazudo/zudo-model-stage` must be
-  [published once by hand](#first-publish-of-a-new-package) before its publisher can be added.
+- All three publishers are configured, and each has published at least one release. A new package must
+  be [published once by hand](#first-publish-of-a-new-package) before its publisher can be added.
 - Allow direct `npm publish`; npm always allows `npm stage publish`, which these workflows do not use. These stable-only publishers do not manage dist-tags, so do not allow
   `npm dist-tag`.
 - npm does not validate the mapping when you save it. A new mapping expires if no publish succeeds
