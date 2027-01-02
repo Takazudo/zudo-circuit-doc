@@ -3,10 +3,10 @@
 Canonical release procedure for the three npm packages: policy, the publish workflows, the shared
 release helper, recovery, and owner-only npm/credential steps.
 
-Both the Claude Code skill [`/l-make-release`](../.claude/skills/l-make-release/SKILL.md) and the
-Codex skill [`release`](../.agents/skills/release/SKILL.md) follow this page. They add judgement
+The canonical skill [`l-release`](../.agents/skills/l-release/SKILL.md) (Claude Code `/l-release` or `/l-make-release`,
+Codex `l-release` or `release`) follows this page. It adds judgement
 (what to release, changelog writing). The rules and the deterministic steps live here and in
-`scripts/release.mjs`, not in either skill.
+`scripts/release.mjs`, not in the skill.
 
 ## Release policy
 
@@ -199,14 +199,12 @@ have all finished green. `pull_request` runs tested GitHub's merge tree, which i
 so `preflight` lists them as ignored rather than counting them. Push the release commit to `main`
 and wait for its own runs before tagging it.
 
-**Heavy commands.** On the owner's Mac, run builds and `verify:pack` through
-`bash $HOME/.claude/scripts/heavy-guard.sh -- <command>`, as described in [CLAUDE.md](../CLAUDE.md).
-That guard is a Mac-local resource queue. If `preflight` reports it as not present (for example
-in Codex Cloud), run the same commands directly.
+**Heavy commands.** Run builds and `verify:pack` directly in the foreground, one at a time. No
+wrapper is required; `preflight`'s `heavyGuard` line is informational only.
 
 ## Release procedure
 
-`/l-make-release` (Claude Code) and the Codex `release` skill drive these steps. Package selection,
+The `l-release` skill (aliases `/l-make-release` and `release`) drives these steps. Package selection,
 version judgement, and changelog writing are described in those skills.
 
 1. **Preflight.** `node scripts/release.mjs preflight --package <p>`. Stop on any `FAIL`. Read the
@@ -407,7 +405,7 @@ npm has scheduled the end of token-based direct publishing for January 2027.
 
 ## Cloud sessions (Claude Code and Codex)
 
-The Claude Code `/l-make-release` skill and the Codex `release` skill use this same procedure and
+The `l-release` skill and its aliases use this same procedure and
 helper. A Cloud task needs these things: the repository checkout, Node 26.15.0 or newer on the 26 LTS line with Corepack (pnpm 11.5.2
 from `packageManager`), Python 3.10+, and outbound HTTPS to `registry.npmjs.org`,
 `api.github.com`, and `github.com`. Behind an egress proxy, run the helper with
@@ -423,8 +421,8 @@ Tagging never needs a Cloud credential that can push. Run
   else through GitHub MCP `actions_run_trigger`, else ask the owner to click **Run workflow** with the
   exact inputs. Read the run back (run URL and job summary) before reporting.
 
-If no path can start the coordinator, stop before the tag step and hand over the exact inputs. The
-Mac `heavy-guard.sh` queue does not exist in Cloud, so run heavy gates directly.
+If no path can start the coordinator, stop before the tag step and hand over the exact inputs. Run
+heavy gates directly.
 
 ## Generated template install age
 

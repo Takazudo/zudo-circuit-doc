@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Shared release entry point for the publish workflows, /l-make-release
-// (Claude Code) and the repository Codex skill. Canonical procedure:
+// Shared release entry point for the publish workflows and the canonical
+// l-release skill (.agents/skills/l-release) used by every agent. Canonical procedure:
 // dev-docs/publishing.md. Decisions live in scripts/lib/release-core.mjs;
 // this file only gathers facts (git, npm registry, GitHub REST) and acts.
 //
